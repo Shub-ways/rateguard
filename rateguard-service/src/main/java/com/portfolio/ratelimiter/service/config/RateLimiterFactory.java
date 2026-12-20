@@ -5,6 +5,7 @@ import com.portfolio.ratelimiter.core.RateLimitPolicy;
 import com.portfolio.ratelimiter.core.RateLimiter;
 import com.portfolio.ratelimiter.core.TokenBucketRateLimiter;
 import com.portfolio.ratelimiter.redis.RedisFixedWindowRateLimiter;
+import com.portfolio.ratelimiter.redis.RedisSlidingWindowLogRateLimiter;
 import com.portfolio.ratelimiter.redis.RedisTime;
 import com.portfolio.ratelimiter.redis.RedisTokenBucketRateLimiter;
 import java.time.Clock;
@@ -46,14 +47,16 @@ public final class RateLimiterFactory {
         };
         return switch (properties.algorithm()) {
             case FIXED_WINDOW -> new RedisFixedWindowRateLimiter(redis, policy(properties), config.keyPrefix(), time);
+            case SLIDING_WINDOW_LOG ->
+                    new RedisSlidingWindowLogRateLimiter(redis, policy(properties), config.keyPrefix(), time);
             case TOKEN_BUCKET -> {
                 TokenBucketSettings tb = TokenBucketSettings.of(properties);
                 yield new RedisTokenBucketRateLimiter(redis, tb.capacity(), tb.refillTokens(), tb.refillPeriod(),
                         config.keyPrefix(), time);
             }
-            case SLIDING_WINDOW_LOG, SLIDING_WINDOW_COUNTER -> throw new IllegalArgumentException(
+            case SLIDING_WINDOW_COUNTER -> throw new IllegalArgumentException(
                     "rateguard.algorithm=" + properties.algorithm() + " is not supported with rateguard.backend=REDIS;"
-                            + " supported: FIXED_WINDOW, TOKEN_BUCKET");
+                            + " supported: FIXED_WINDOW, SLIDING_WINDOW_LOG, TOKEN_BUCKET");
         };
     }
 

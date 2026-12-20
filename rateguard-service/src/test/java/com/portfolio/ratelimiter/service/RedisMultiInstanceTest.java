@@ -112,6 +112,44 @@ class RedisMultiInstanceTest {
         assertExactly100Of1000(app);
     }
 
+    @Test
+    void slidingWindowLog1000ConcurrentRequestsAcrossTwoInstancesAcceptExactly100() throws Exception {
+        assertExactly100Of1000(twoInstances("SLIDING_WINDOW_LOG",
+                Map.of("rateguard.limit", "100", "rateguard.window", "5m")));
+    }
+
+    /** Uses the instants at which a fixed window would hand out a second full quota. */
+    @Test
+    void slidingWindowLogAllowsNoBoundaryBurstAcrossInstances() throws Exception {
+        AppInstance[] app = twoInstances("SLIDING_WINDOW_LOG",
+                Map.of("rateguard.limit", "4", "rateguard.window", "4s"));
+        app[0].resource(KEY_2); // warm up both instances and their connections with another client
+        app[1].resource(KEY_2);
+        long now = redisNowMillis();
+        long boundary = (now + 1_500) / 4_000 * 4_000 + 4_000;
+        Thread.sleep(boundary - 1_000 - now);
+        long first = redisNowMillis();
+        for (int i = 0; i < 4; i++) {
+            HttpResponse<String> r = app[i % 2].resource(KEY_1);
+            assertThat(r.statusCode()).isEqualTo(200);
+            assertThat(header(r, RateLimitFilter.REMAINING_HEADER)).isEqualTo(String.valueOf(3 - i));
+        }
+        assertThat(redisNowMillis()).as("quota used up before the boundary").isLessThan(boundary);
+
+        Thread.sleep(boundary - redisNowMillis() + 20);
+        for (AppInstance instance : app) {
+            HttpResponse<String> r = instance.resource(KEY_1);
+            assertThat(r.statusCode()).as("after the boundary via %s", instance.name).isEqualTo(429);
+            assertThat(Long.parseLong(header(r, RateLimitFilter.RETRY_AFTER_HEADER))).isBetween(1L, 4L);
+        }
+        assertThat(redisNowMillis()).as("still inside the rolling window").isLessThan(first + 4_000);
+
+        Thread.sleep(first + 4_000 + 1_000 - redisNowMillis()); // all four have left the window
+        HttpResponse<String> r = app[1].resource(KEY_1);
+        assertThat(r.statusCode()).isEqualTo(200);
+        assertThat(header(r, RateLimitFilter.REMAINING_HEADER)).isEqualTo("3");
+    }
+
     private void assertExactly100Of1000(AppInstance[] app) throws Exception {
         int total = 1_000;
         Map<Integer, AtomicInteger> byStatus = new ConcurrentHashMap<>();

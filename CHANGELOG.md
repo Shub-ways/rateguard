@@ -2,13 +2,19 @@
 
 ## Unreleased
 
+- **Redis sliding-window log:** `rateguard.algorithm=SLIDING_WINDOW_LOG` now
+  works with `rateguard.backend=REDIS`. It enforces an exact rolling window
+  across instances with one atomic Lua script on a sorted set. Startup used to
+  refuse this combination. `rateguard.limit` may be at most 10,000 here; other
+  algorithms are not affected. The sliding-window counter is still in-memory only.
 - **Optional API playground** (`rateguard-playground`, Compose profile
   `playground`): a localhost-only page that sends real request bursts through
   nginx and shows every response. Keys stay on the server. See
   [docs/PLAYGROUND.md](docs/PLAYGROUND.md).
 - **Compose:** the host port can be changed with `RATEGUARD_PORT` (default
   still 8080).
-- **Tests:** 75 new playground tests. The 128 existing tests are unchanged.
+- **Tests:** 75 new playground tests and 25 for the Redis sliding-window log.
+  One old case, which expected that algorithm to be refused, was removed.
 
 ## v1.0.0 (2026-11-27)
 

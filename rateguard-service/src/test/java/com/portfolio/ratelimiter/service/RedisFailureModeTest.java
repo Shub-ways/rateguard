@@ -45,9 +45,14 @@ class RedisFailureModeTest {
     }
 
     private AppInstance start(String name, String failureMode, String host, int port, String prefix) {
+        return start(name, "FIXED_WINDOW", failureMode, host, port, prefix);
+    }
+
+    private AppInstance start(String name, String algorithm, String failureMode, String host, int port,
+                              String prefix) {
         Map<String, String> props = new HashMap<>(Map.of(
                 "rateguard.backend", "REDIS",
-                "rateguard.algorithm", "FIXED_WINDOW",
+                "rateguard.algorithm", algorithm,
                 "rateguard.limit", "5",
                 "rateguard.window", "1h",
                 "rateguard.client-identification.api-keys", KEY,
@@ -129,6 +134,29 @@ class RedisFailureModeTest {
         assertThat(log).contains("Rate-limit backend unavailable, applying FAIL_OPEN");
         assertThat(log).contains("Rate-limit backend available again");
         assertThat(log).doesNotContain(KEY);
+    }
+
+    @Test
+    void slidingWindowLogFollowsTheSameFailurePolicyAndKeepsItsState() throws Exception {
+        String prefix = "swl-" + UUID.randomUUID().toString().substring(0, 8);
+        AppInstance closed = start("closed", "SLIDING_WINDOW_LOG", "FAIL_CLOSED",
+                REDIS.getHost(), REDIS.getMappedPort(6379), prefix);
+        AppInstance open = start("open", "SLIDING_WINDOW_LOG", "FAIL_OPEN",
+                REDIS.getHost(), REDIS.getMappedPort(6379), prefix);
+        assertThat(remaining(closed.resource(KEY))).isEqualTo("4");
+        assertThat(remaining(open.resource(KEY))).isEqualTo("3");
+
+        pause();
+        HttpResponse<String> duringClosed = closed.resource(KEY);
+        HttpResponse<String> duringOpen = open.resource(KEY);
+        assertThat(duringClosed.statusCode()).isEqualTo(503);
+        assertThat(duringClosed.body()).contains("rate_limiter_unavailable");
+        assertThat(duringOpen.statusCode()).isEqualTo(200);
+        assertThat(duringOpen.headers().firstValue(RateLimitFilter.LIMIT_HEADER)).isEmpty();
+
+        unpause();
+        // As for the fixed window, the two timed-out commands may still run: 0..2 remain, never more.
+        assertThat(Long.parseLong(remaining(awaitDecided(closed)))).isBetween(0L, 2L);
     }
 
     @Test

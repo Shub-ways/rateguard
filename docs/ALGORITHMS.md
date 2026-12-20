@@ -45,7 +45,8 @@ than `L` stored timestamps fall in `(t - W, t]`.
 - **Pros:** exact, no boundary burst. Tested against a reference model on
   20,000 random requests.
 - **Cons:** memory grows with `L`. With `L = 10,000`, a busy key holds up to 80 KB
-  of timestamps. In Redis this maps to a sorted set per key.
+  of timestamps. The Redis version keeps a sorted set per key, see
+  [DISTRIBUTED.md](DISTRIBUTED.md#sliding-window-log).
 - `retryAfter` = time until the oldest stored timestamp leaves the window.
 
 ## Sliding-window counter
