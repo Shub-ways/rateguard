@@ -6,8 +6,11 @@
 #   ./scripts/verify-shared-quota.ps1
 #   docker compose down
 #
-# Only the proxy publishes a port (8080). Redis and the app instances are
-# reachable only on the internal "backend" network.
+# Only the proxy publishes a port (8080, or RATEGUARD_PORT). Redis and the app
+# instances are reachable only on the internal "backend" network.
+#
+# Optional web playground on http://localhost:8090 (needs PLAYGROUND_API_KEYS):
+#   docker compose --profile playground up --build -d
 
 name: rateguard
 
@@ -40,7 +43,8 @@ x-app-env: &app-env
   RATEGUARD_WINDOW: ${RATEGUARD_WINDOW:-60s}
   RATEGUARD_REDIS_FAILUREMODE: ${RATEGUARD_REDIS_FAILUREMODE:-FAIL_CLOSED}
   # Required; taken from your shell or a git-ignored .env file, never from this repo.
-  RATEGUARD_API_KEYS: ${RATEGUARD_API_KEYS:?Set RATEGUARD_API_KEYS in your shell or in .env (see .env.example)}
+  # The optional playground's own keys are appended; blank entries are ignored.
+  RATEGUARD_API_KEYS: ${RATEGUARD_API_KEYS:?Set RATEGUARD_API_KEYS in your shell or in .env (see .env.example)},${PLAYGROUND_API_KEYS:-}
   REDIS_HOST: redis
   REDIS_PORT: "6379"
 
@@ -73,7 +77,7 @@ services:
   proxy:
     image: nginx:1.27-alpine
     ports:
-      - "8080:80"
+      - "${RATEGUARD_PORT:-8080}:80"
     volumes:
       - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -87,6 +91,42 @@ services:
       timeout: 3s
       retries: 10
     networks: [frontend, backend]
+
+  # Optional: not started (or built) by a plain "docker compose up". It can reach
+  # only the proxy, like any other client, never Redis or the app instances.
+  playground:
+    profiles: [playground]
+    build:
+      context: ./rateguard-playground
+    image: rateguard-playground:local
+    restart: unless-stopped
+    environment:
+      PLAYGROUND_BIND_ADDRESS: 0.0.0.0    # inside the container; published on loopback only
+      PLAYGROUND_TARGET: http://proxy
+      PLAYGROUND_API_KEYS: ${PLAYGROUND_API_KEYS:-}
+      # Same source as the apps' window: replaced demo keys rest until their quota has expired.
+      RATEGUARD_WINDOW: ${RATEGUARD_WINDOW:-60s}
+    ports:
+      - "127.0.0.1:${PLAYGROUND_PORT:-8090}:8090"
+    depends_on:
+      proxy:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/8090 &&
+          printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 &&
+          grep -q "\"UP\"" <&3'
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+    networks: [frontend]
 
 networks:
   frontend: {}

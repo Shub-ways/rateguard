@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Optional API playground** (`rateguard-playground`, Compose profile
+  `playground`): a localhost-only page that sends real request bursts through
+  nginx and shows every response. Keys stay on the server. See
+  [docs/PLAYGROUND.md](docs/PLAYGROUND.md).
+- **Compose:** the host port can be changed with `RATEGUARD_PORT` (default
+  still 8080).
+- **Tests:** 75 new playground tests. The 128 existing tests are unchanged.
+
 ## v1.0.0 (2026-11-27)
 
 First release.

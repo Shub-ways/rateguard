@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RateGuard Playground</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+    <h1>RateGuard Playground</h1>
+    <p>Every row below is a real HTTP request to the running RateGuard deployment.
+        API keys stay on the server.</p>
+</header>
+
+<main>
+    <section class="panel" aria-label="Send requests">
+        <form id="form">
+            <div class="field">
+                <label for="client">Client</label>
+                <select id="client"></select>
+            </div>
+            <div class="field">
+                <label for="count">Requests</label>
+                <input id="count" type="number" min="1" value="12" required>
+            </div>
+            <div class="field">
+                <label for="concurrency">In parallel</label>
+                <input id="concurrency" type="number" min="1" value="1" required>
+            </div>
+            <div class="actions">
+                <button id="burst" type="submit" class="primary">Send burst</button>
+                <button id="single" type="button">Send one</button>
+                <button id="reset" type="button">New identity</button>
+            </div>
+        </form>
+        <p class="target"><span id="target">Loading…</span></p>
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+        <button id="retry" type="button" hidden>Retry</button>
+    </section>
+
+    <section id="report" class="panel" hidden aria-label="Result">
+        <h2 id="report-title"></h2>
+        <ul id="summary" class="summary"></ul>
+        <ul id="notes" class="notes"></ul>
+        <div class="split">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr><th>#</th><th>Result</th><th>Instance</th><th>Remaining</th><th>Retry-After</th><th>Time</th></tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <div class="detail" aria-live="polite">
+                <h3 id="detail-title"></h3>
+                <pre id="detail-request"></pre>
+                <pre id="detail-response"></pre>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel help">
+        <h2>Reading the results</h2>
+        <ul>
+            <li><b>Shared quota:</b> <i>Remaining</i> keeps counting down while <i>Instance</i> changes,
+                because both instances use the same Redis counter.</li>
+            <li><b>Window boundary:</b> with a fixed window, a burst that crosses a boundary gets a new quota
+                partway through, so more successes than the limit can be correct.</li>
+            <li><b>Parallel requests</b> can finish out of order, so <i>Remaining</i> may not fall row by row.</li>
+            <li><b>Timeouts</b> have no status. RateGuard may still have counted the request.</li>
+            <li><b>New identity</b> switches the client to another key. No quota data is deleted.</li>
+            <li><b>Time</b> is what this request took here. It is not a benchmark.</li>
+        </ul>
+    </section>
+</main>
+<noscript>The playground needs JavaScript.</noscript>
+</body>
+</html>

@@ -17,6 +17,7 @@ single atomic Lua script per request.
 [Case study](docs/CASE-STUDY.md) ·
 [Benchmarks](docs/BENCHMARKS.md) ·
 [Configuration](docs/CONFIGURATION.md) ·
+[Playground](docs/PLAYGROUND.md) ·
 [Demo script](docs/DEMO.md)
 
 ## Verified results
@@ -25,7 +26,7 @@ single atomic Lua script per request.
 | --- | --- | --- |
 | **Shared quota** | 1,000 concurrent requests from one client, quota 100: **exactly 100 accepted, 900 rejected** | 2 app instances behind nginx, shared Redis, 6 of 6 k6 trials, 0 errors ([evidence](docs/EVIDENCE.md)) |
 | **Performance fix** | Redis-path throughput **+113% to +117%**, p99 latency **−27%** (108 → 79 ms) | One scenario (1 instance + Redis, 50 virtual users), old and new builds alternated in the same session on a 15 W laptop ([case study](docs/CASE-STUDY.md)) |
-| **Tests** | **128 automated tests, 0 skipped** | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
+| **Tests** | **203 automated tests, 0 skipped** (128 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
 
 Every figure links to committed raw data and its method. Numbers come from
 one laptop (i5-1335U, app containers capped at 2 CPUs), so compare ratios,
@@ -93,6 +94,10 @@ across both instances. With the in-memory backend, up to 10 would succeed.
 To simulate an outage, `docker compose stop redis` gives 503s, and
 `docker compose start redis` restores normal behaviour.
 
+**Optional web playground.** `docker compose --profile playground up --build -d`
+adds a localhost-only page that sends real bursts through nginx and shows each
+response. Setup and security: [PLAYGROUND.md](docs/PLAYGROUND.md).
+
 Running a single instance without Docker, every property, HTTP status codes
 and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 
@@ -103,6 +108,7 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 | `rateguard-core` | Algorithms, `RateLimiter`, `RateLimitResult`. Plain Java, no dependencies |
 | `rateguard-redis` | Redis fixed window and token bucket (Lua). Spring Data Redis, no Spring Boot |
 | `rateguard-service` | Spring Boot 4.1 HTTP service: filter, client identification, failure policy, metrics |
+| `rateguard-playground` | Optional localhost-only web page that sends real requests to RateGuard |
 | `benchmarks/` | JMH and k6 harnesses, raw results and summarizer ([README](benchmarks/README.md)) |
 | `compose.yaml`, `deploy/` | Docker Compose stack and nginx config |
 | `docs/` | Design, evidence, benchmarks, case study, configuration, demo script |
@@ -110,7 +116,7 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 ## Tests
 
 ```powershell
-mvn clean test     # 68 core + 13 redis + 47 service = 128
+mvn clean test     # RateGuard: 68 core + 13 redis + 47 service = 128; playground: 75
 ```
 
 - **Core:** contract tests run against all 4 algorithms, including exact
@@ -122,6 +128,8 @@ mvn clean test     # 68 core + 13 redis + 47 service = 128
   - 2 real instances on one Redis accept exactly 100 of 1,000 concurrent
     requests;
   - Redis down at startup, paused mid-traffic, or connections killed.
+- **Playground:** faults, limits, browser protections and key secrecy, plus a
+  run against 2 real RateGuard processes and a real Redis.
 - **Without Docker,** the Testcontainers tests skip themselves. CI has Docker
   and fails if anything is skipped.
 
