@@ -26,7 +26,7 @@ single atomic Lua script per request.
 | --- | --- | --- |
 | **Shared quota** | 1,000 concurrent requests from one client, quota 100: **exactly 100 accepted, 900 rejected** | 2 app instances behind nginx, shared Redis, 6 of 6 k6 trials, 0 errors ([evidence](docs/EVIDENCE.md)) |
 | **Performance fix** | Redis-path throughput **+113% to +117%**, p99 latency **−27%** (108 → 79 ms) | One scenario (1 instance + Redis, 50 virtual users), old and new builds alternated in the same session on a 15 W laptop ([case study](docs/CASE-STUDY.md)) |
-| **Tests** | **273 automated tests, 0 skipped** (198 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
+| **Tests** | **333 automated tests, 0 skipped** (258 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
 
 Every figure links to committed raw data and its method. Numbers come from
 one laptop (i5-1335U, app containers capped at 2 CPUs), so compare ratios,
@@ -82,7 +82,7 @@ clock skew, failure modes): [DISTRIBUTED.md](docs/DISTRIBUTED.md).
 Requires Docker, JDK 25 and Maven 3.9+.
 
 ```powershell
-mvn -DskipTests package                    # builds the jar the image uses
+mvn -DskipTests clean package              # builds the jar the image uses
 copy .env.example .env                     # then put your own random keys in .env
 docker compose up --build -d               # Redis, app-a, app-b, nginx on :8080
 ./scripts/verify-shared-quota.ps1 -Requests 12
@@ -99,6 +99,11 @@ To simulate an outage, `docker compose stop redis` gives 503s, and
 adds a localhost-only page that sends real bursts through nginx and shows each
 response. Setup and security: [PLAYGROUND.md](docs/PLAYGROUND.md).
 
+**In your own application.** The [Spring Boot starter](docs/STARTER.md) adds the same
+rate limiting to any servlet-based Spring Boot 4 application through a dependency and a
+few lines of YAML. Tested with 4.0, 4.1 and 4.2 on Java 21 and 25
+([exact versions](docs/STARTER.md#tested-versions)).
+
 Running a single instance without Docker, every property, HTTP status codes
 and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 
@@ -108,8 +113,10 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 | --- | --- |
 | `rateguard-core` | Algorithms, `RateLimiter`, `RateLimitResult`. Plain Java, no dependencies |
 | `rateguard-redis` | Redis fixed window, sliding-window log and token bucket (Lua). Spring Data Redis, no Spring Boot |
-| `rateguard-service` | Spring Boot 4.1 HTTP service: filter, client identification, failure policy, metrics |
+| `rateguard-spring-boot-starter` | Filter, client identification, failure policy, metrics and their auto-configuration, for any Spring Boot 4 application ([guide](docs/STARTER.md)) |
+| `rateguard-service` | Runnable Spring Boot 4.1 service that uses the starter |
 | `rateguard-playground` | Optional localhost-only web page that sends real requests to RateGuard |
+| `samples/starter-consumer` | Independent application that uses the starter |
 | `benchmarks/` | JMH and k6 harnesses, raw results and summarizer ([README](benchmarks/README.md)) |
 | `compose.yaml`, `deploy/` | Docker Compose stack and nginx config |
 | `docs/` | Design, evidence, benchmarks, case study, configuration, demo script |
@@ -117,12 +124,16 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 ## Tests
 
 ```powershell
-mvn clean test     # RateGuard: 88 core + 33 redis + 77 service = 198; playground: 75
+mvn clean test     # RateGuard: 88 core + 33 redis + 82 starter + 55 service = 258; playground: 75
+./scripts/verify-starter.ps1 -JavaHomes <jdk-21>, <jdk-25>    # one starter jar in the sample application, 16 combinations
 ```
 
 - **Core:** contract tests run against all 4 algorithms, including exact
   `Retry-After` and a linearizability replay (8 threads × 2,000 requests).
 - **Service:** MockMvc tests and real-Tomcat concurrency tests.
+- **Starter:** switching on, off and overriding; the host application's clock, scheduling
+  and Redis connection stay as they are; order with Spring Security; about 100 spellings of
+  protected URLs per setup, each checked against a twin application without RateGuard.
 - **With Docker (Testcontainers):**
   - the Redis limiters make the same decisions as the in-memory ones on
     3,000 random requests;

@@ -1,30 +1,37 @@
-package com.portfolio.ratelimiter.service.config;
+package com.portfolio.ratelimiter.spring;
 
 import com.portfolio.ratelimiter.core.Algorithm;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.core.Ordered;
 
 /**
  * Everything under {@code rateguard.*} in {@code application.yml}.
- * Invalid values fail application startup instead of surfacing at request time.
+ * Invalid values and unknown names fail application startup instead of surfacing at request time
+ * or being ignored. (Spring Boot doesn't report unknown names in environment variables.)
  *
- * @param enabled              master switch for the rate-limit filter
+ * @param enabled              master switch; if false, RateGuard adds nothing to the application, and these
+ *                             settings aren't even read ({@link OnRateGuardEnabled})
  * @param backend              where limiter state lives: this JVM, or Redis (shared by all instances)
  * @param algorithm            which algorithm to use
  * @param limit                requests per window (also the token-bucket default capacity/refill)
  * @param window               window length (also the token-bucket default refill period)
  * @param tokenBucket          optional token-bucket overrides; unset fields fall back to limit/window
- * @param protectedPaths       Spring path patterns that are rate limited
+ * @param protectedPaths       Spring path patterns that are rate limited; required, there is no default,
+ *                             so that nobody relies on protection that was never set up
  * @param excludedPaths        path patterns never rate limited, even if they match protectedPaths
+ * @param filterOrder          position of the filter. The default runs before Spring Security (-100), so that
+ *                             requests it would refuse are limited too. Use a value above -100 if the
+ *                             {@code ClientIdentifier} needs the logged-in user
  * @param clientIdentification how a request is mapped to a client
  * @param evictionInterval     how often idle in-memory client records are removed
  * @param redis                Redis backend settings (used when backend = REDIS)
  * @param instanceId           if set, echoed in an {@code X-RateGuard-Instance} response header
  *                             (useful to demonstrate load balancing; leave empty in production)
  */
-@ConfigurationProperties("rateguard")
+@ConfigurationProperties(prefix = "rateguard", ignoreUnknownFields = false)
 public record RateGuardProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("IN_MEMORY") Backend backend,
@@ -32,14 +39,20 @@ public record RateGuardProperties(
         @DefaultValue("5") int limit,
         @DefaultValue("60s") Duration window,
         @DefaultValue TokenBucket tokenBucket,
-        @DefaultValue("/api/**") List<String> protectedPaths,
+        List<String> protectedPaths,
         @DefaultValue("/actuator/**") List<String> excludedPaths,
+        @DefaultValue("" + DEFAULT_FILTER_ORDER) int filterOrder,
         @DefaultValue ClientIdentification clientIdentification,
         @DefaultValue("30s") Duration evictionInterval,
         @DefaultValue Redis redis,
         @DefaultValue("") String instanceId) {
 
+    /** After Spring's observation filter (HIGHEST_PRECEDENCE + 1), so that 401, 429 and 503 are still observed. */
+    public static final int DEFAULT_FILTER_ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
+
     public RateGuardProperties {
+        protectedPaths = cleanPaths("rateguard.protected-paths", protectedPaths);
+        excludedPaths = cleanPaths("rateguard.excluded-paths", excludedPaths);
         if (limit <= 0) {
             throw new IllegalArgumentException("rateguard.limit must be > 0");
         }
@@ -47,7 +60,16 @@ public record RateGuardProperties(
             throw new IllegalArgumentException("rateguard.window must be at least 1ms");
         }
         if (protectedPaths.isEmpty()) {
-            throw new IllegalArgumentException("rateguard.protected-paths must not be empty");
+            throw new IllegalArgumentException("rateguard.protected-paths must be set, e.g. to /api/**: without it"
+                    + " nothing would be rate limited. To switch RateGuard off, set rateguard.enabled=false");
+        }
+        for (String path : protectedPaths) {
+            for (String excluded : excludedPaths) {
+                if (covers(excluded, path)) {
+                    throw new IllegalArgumentException("rateguard.protected-paths: " + path + " would never be"
+                            + " rate limited, because rateguard.excluded-paths contains " + excluded);
+                }
+            }
         }
         if (evictionInterval.toMillis() < 1) {
             throw new IllegalArgumentException("rateguard.eviction-interval must be at least 1ms");
@@ -57,8 +79,25 @@ public record RateGuardProperties(
             throw new IllegalArgumentException("rateguard.redis.local-fallback.max-clients must be at least the"
                     + " number of configured API keys (" + clientIdentification.apiKeys().size() + ")");
         }
-        protectedPaths = List.copyOf(protectedPaths);
-        excludedPaths = List.copyOf(excludedPaths);
+    }
+
+    /** Whether {@code excluded} matches everything that {@code path} does; only for patterns ending in "/**". */
+    private static boolean covers(String excluded, String path) {
+        String all = excluded.replaceFirst("\\{\\*[^}]*}$", "**");
+        String part = path.replaceFirst("\\{\\*[^}]*}$", "**");
+        return all.equals(part) || all.endsWith("/**")
+                && (part + "/").startsWith(all.substring(0, all.length() - 2));
+    }
+
+    private static List<String> cleanPaths(String property, List<String> paths) {
+        List<String> cleaned = paths == null ? List.of()
+                : paths.stream().map(String::trim).filter(path -> !path.isEmpty()).toList();
+        for (String path : cleaned) {
+            if (!path.startsWith("/")) { // would never match anything
+                throw new IllegalArgumentException(property + " must start with \"/\", was \"" + path + "\"");
+            }
+        }
+        return cleaned;
     }
 
     public enum Backend {
@@ -103,6 +142,8 @@ public record RateGuardProperties(
      * @param keyPrefix             namespace for every Redis key (letters, digits, {@code :._-})
      * @param failureMode           what to do when Redis cannot answer
      * @param unavailableRetryAfter {@code Retry-After} sent with 503 in FAIL_CLOSED mode
+     * @param commandTimeout        longest wait for an answer from Redis
+     * @param connectTimeout        longest wait for a new connection to Redis
      * @param timeSource            whose clock defines windows and refills
      * @param circuitBreaker        when to stop calling a failing Redis, and when to try again
      * @param localFallback         settings of failure mode LOCAL_FALLBACK, ignored in the others
@@ -111,6 +152,8 @@ public record RateGuardProperties(
             @DefaultValue("rateguard") String keyPrefix,
             @DefaultValue("FAIL_CLOSED") FailureMode failureMode,
             @DefaultValue("5s") Duration unavailableRetryAfter,
+            @DefaultValue("500ms") Duration commandTimeout,
+            @DefaultValue("500ms") Duration connectTimeout,
             @DefaultValue("REDIS_SERVER") TimeSource timeSource,
             @DefaultValue CircuitBreaker circuitBreaker,
             @DefaultValue LocalFallback localFallback) {
@@ -118,6 +161,10 @@ public record RateGuardProperties(
         public Redis {
             if (unavailableRetryAfter.toSeconds() < 1) {
                 throw new IllegalArgumentException("rateguard.redis.unavailable-retry-after must be at least 1s");
+            }
+            if (commandTimeout.toMillis() < 1 || connectTimeout.toMillis() < 1) {
+                throw new IllegalArgumentException(
+                        "rateguard.redis.command-timeout and connect-timeout must be at least 1ms");
             }
         }
     }
@@ -176,7 +223,7 @@ public record RateGuardProperties(
     public enum TimeSource {
         /** Redis {@code TIME}: one clock for all instances, immune to app-server clock skew. */
         REDIS_SERVER,
-        /** The application's {@link java.time.Clock}: deterministic tests; skew-sensitive in production. */
+        /** The clock of this JVM: deterministic tests; skew-sensitive in production. */
         APPLICATION
     }
 }

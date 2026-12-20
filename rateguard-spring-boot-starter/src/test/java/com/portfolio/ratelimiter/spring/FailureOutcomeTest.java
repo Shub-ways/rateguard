@@ -1,4 +1,4 @@
-package com.portfolio.ratelimiter.service;
+package com.portfolio.ratelimiter.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,9 +6,8 @@ import com.portfolio.ratelimiter.core.RateLimitResult;
 import com.portfolio.ratelimiter.core.RateLimiter;
 import com.portfolio.ratelimiter.core.RateLimiterUnavailableException;
 import com.portfolio.ratelimiter.core.TokenBucketRateLimiter;
-import com.portfolio.ratelimiter.service.config.RateGuardProperties.FailureMode;
-import com.portfolio.ratelimiter.service.identity.IpClientIdentifier;
-import com.portfolio.ratelimiter.service.web.RateLimitFilter;
+import com.portfolio.ratelimiter.spring.RateGuardProperties.FailureMode;
+import com.portfolio.ratelimiter.spring.identity.IpClientIdentifier;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;

@@ -1,6 +1,6 @@
 # RateGuard distributed demo: Redis + two app instances + nginx load balancer.
 #
-#   mvn -DskipTests package                 # builds rateguard-service/target/*.jar
+#   mvn -DskipTests clean package           # builds rateguard-service/target/*.jar
 #   copy .env.example .env  (then edit the keys)   OR   set RATEGUARD_API_KEYS in your shell
 #   docker compose up --build -d
 #   ./scripts/verify-shared-quota.ps1

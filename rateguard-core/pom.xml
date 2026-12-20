@@ -7,12 +7,16 @@
     <parent>
         <groupId>com.portfolio</groupId>
         <artifactId>rateguard-parent</artifactId>
-        <version>1.0.0</version>
+        <version>1.1.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>rateguard-core</artifactId>
     <name>RateGuard Core</name>
     <description>Framework-free rate-limiting algorithms</description>
+
+    <properties>
+        <java.version>21</java.version>
+    </properties>
 
     <dependencies>
         <dependency>

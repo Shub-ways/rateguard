@@ -15,7 +15,7 @@
 
     <groupId>com.portfolio</groupId>
     <artifactId>rateguard-parent</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>RateGuard</name>
     <description>Rate-limiting algorithms with in-memory and distributed backends</description>
@@ -23,12 +23,14 @@
     <modules>
         <module>rateguard-core</module>
         <module>rateguard-redis</module>
+        <module>rateguard-spring-boot-starter</module>
         <module>rateguard-service</module>
         <module>rateguard-playground</module>
         <module>benchmarks/jmh</module>
     </modules>
 
     <properties>
+        <!-- The libraries (core, redis, starter) override this with 21, for applications that still run on it. -->
         <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
@@ -43,6 +45,11 @@
             <dependency>
                 <groupId>com.portfolio</groupId>
                 <artifactId>rateguard-redis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.portfolio</groupId>
+                <artifactId>rateguard-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

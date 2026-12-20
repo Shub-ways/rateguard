@@ -1,7 +1,29 @@
 # Changelog
 
-## Unreleased
+## Unreleased (1.1.0-SNAPSHOT)
 
+- **Security fix: protected paths could be reached without being counted.** URLs such as
+  `//api/x`, `/a/../api/x` or `/;a/api/x` didn't match `/api/**`, although the servlet
+  container resolves them to it. The service's own demo endpoint answered them with 404, but
+  servlets below a protected path, and Spring MVC with its older Ant path matcher, were reachable
+  without limit. v1.0.0 is affected.
+- **Security fix: internal dispatches.** An unprotected endpoint that reached a protected path by an
+  asynchronous dispatch, an include, a forward from an exception handler or a forward from an error
+  page was not counted. Plain forwards already were. Each request is still counted once.
+- **Stricter startup:** unknown `rateguard.*` names in configuration files, an empty
+  `rateguard.enabled`, and exclusions that cover a whole protected pattern stop the startup.
+- **Spring Boot starter** (`rateguard-spring-boot-starter`): the service's filter and
+  configuration as a dependency for other applications. See [docs/STARTER.md](docs/STARTER.md).
+- **`rateguard.protected-paths` is required** and no longer defaults to `/api/**`. The service
+  sets it in its `application.yml`, so nothing changes there. Patterns must start with `/`.
+- **RateGuard has its own Redis connection** and no longer changes the application's one. New:
+  `rateguard.redis.command-timeout`, `rateguard.redis.connect-timeout` and `rateguard.filter-order`.
+- **`rateguard.enabled=false`** now creates no RateGuard beans at all, instead of a disabled filter.
+- **Java packages:** `com.portfolio.ratelimiter.service.config`, `.identity` and
+  `.web.RateLimitFilter` moved to `com.portfolio.ratelimiter.spring`. The libraries need
+  Java 21, the service still 25.
+- **Build with `clean`** once after updating: an old `rateguard-service-1.0.0.jar` in `target/`
+  would make `docker compose build` fail.
 - **Circuit breaker for Redis,** on by default. After 5 consecutive failures
   Redis is left alone and the failure mode applies at once, instead of after a
   timeout per request. One request per second probes Redis. Recovery can

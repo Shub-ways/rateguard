@@ -185,7 +185,8 @@ All three are covered by tests.
 - **Fast failure:**
   - Lettuce reconnects automatically, but while disconnected it **rejects
     commands immediately** instead of queueing them.
-  - `spring.data.redis.connect-timeout` and `timeout` are both 500 ms.
+  - `rateguard.redis.connect-timeout` and `command-timeout` are both 500 ms. They
+    apply to RateGuard's own connection, not to others of the application.
   - So a request that tries Redis during an outage waits at most about 500 ms
     before the policy applies. The [circuit breaker](#circuit-breaker) spares
     almost all requests even that.
@@ -212,7 +213,7 @@ All three are covered by tests.
   - **Under `FAIL_OPEN`**, timed-out requests are let through *and* may also
     be counted. During slowdowns, somewhat more than the limit can pass, and
     later requests can be rejected sooner.
-  - **Mitigation:** size `spring.data.redis.timeout` well above normal
+  - **Mitigation:** size `rateguard.redis.command-timeout` well above normal
     Redis latency. The Milestone 5 benchmarks measure that latency.
 
 ### Circuit breaker

@@ -64,3 +64,25 @@ jobs:
           name: surefire-reports
           path: "**/target/surefire-reports/"
           retention-days: 14
+
+  starter:
+    name: Starter in an independent application (Spring Boot 4.0 to 4.2, JDK 21 and 25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+          cache: maven
+
+      - name: Library tests on JDK 21
+        run: JAVA_HOME="$JAVA_HOME_21_X64" mvn -B -ntp test -pl rateguard-core,rateguard-redis,rateguard-spring-boot-starter
+
+      - name: One starter jar, every supported combination
+        shell: pwsh
+        run: ./scripts/verify-starter.ps1 -JavaHomes $env:JAVA_HOME_21_X64, $env:JAVA_HOME_25_X64

@@ -20,7 +20,7 @@ class StartedApplicationTest {
              ChildProcess app = new ChildProcess(Path.of("target/classes"), PlaygroundApplication.class.getName(),
                      Map.of("PLAYGROUND_TARGET", backend.url().toString(),
                              "PLAYGROUND_API_KEYS", "secret-main-key-1,secret-main-key-2,secret-main-key-3"),
-                     PlaygroundInstance.NO_REDIS_HEALTH)
+                     PlaygroundInstance.NO_REDIS_HEALTH, PlaygroundInstance.NO_RATEGUARD)
                      .awaitHealthy()) {
             Reply r = PlaygroundInstance.send(app.port, "POST /playground/api/runs",
                     "{\"client\":\"client-a\",\"count\":20,\"concurrency\":5}",

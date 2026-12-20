@@ -8,10 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.portfolio.ratelimiter.core.InMemoryRateLimiter;
 import com.portfolio.ratelimiter.core.RateLimitResult;
-import com.portfolio.ratelimiter.service.config.ExpiredClientEvictor;
-import com.portfolio.ratelimiter.service.config.LocalFallback;
-import com.portfolio.ratelimiter.service.config.RateGuardConfiguration;
-import com.portfolio.ratelimiter.service.web.RateLimitFilter;
+import com.portfolio.ratelimiter.spring.ExpiredClientEvictor;
+import com.portfolio.ratelimiter.spring.LocalFallback;
+import com.portfolio.ratelimiter.spring.RateGuardAutoConfiguration;
+import com.portfolio.ratelimiter.spring.RateLimitFilter;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
@@ -21,8 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
@@ -142,9 +143,9 @@ class LocalFallbackTest {
 
     // ---- configuration ----
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(RateGuardConfiguration.class)
-            .withPropertyValues("rateguard.client-identification.mode=IP");
+    private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(RateGuardAutoConfiguration.class))
+            .withPropertyValues("rateguard.protected-paths=/api/**", "rateguard.client-identification.mode=IP");
 
     private void fallbackOf(Consumer<InMemoryRateLimiter<?>> check, String... properties) {
         runner.withPropertyValues("rateguard.redis.failure-mode=LOCAL_FALLBACK").withPropertyValues(properties)
@@ -211,7 +212,7 @@ class LocalFallbackTest {
 
     @Test
     void everyConfiguredApiKeyMustFitIntoTheFallback() {
-        ApplicationContextRunner keys = runner.withPropertyValues("rateguard.client-identification.mode=API_KEY",
+        WebApplicationContextRunner keys = runner.withPropertyValues("rateguard.client-identification.mode=API_KEY",
                 "rateguard.client-identification.api-keys=secret-a,secret-b,secret-c",
                 "rateguard.redis.local-fallback.max-clients=2");
         keys.run(ctx -> assertThat(ctx).as("irrelevant in other modes").hasNotFailed());

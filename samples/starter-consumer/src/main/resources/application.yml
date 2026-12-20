@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: orders
+
+# All it takes: which paths, how many requests, and how clients are told apart.
+rateguard:
+  protected-paths: /api/**
+  limit: 3
+  window: 60s
+  client-identification:
+    mode: IP

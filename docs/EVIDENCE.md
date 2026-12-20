@@ -261,3 +261,19 @@ Throughput was not benchmarked.
 
 **Not verified:** Redis Cluster and Sentinel failover; more than two instances;
 a Redis server clock that jumps during an outage.
+
+## Spring Boot starter (2026-12-21)
+
+Environment: the same laptop, Docker Desktop, Temurin 21.0.13 and 25.0.5. No
+performance was measured.
+
+| Fact | Type | Source |
+| --- | --- | --- |
+| Full suite: **333 run, 0 failures, 0 skipped** (88 core + 33 redis + 82 starter + 55 service + 75 playground), 60 of them new; 22 moved from the service to the starter | Verified | `mvn clean package` |
+| Before the fix, 50 to 58 of about 130 URL spellings per setup reached a protected test endpoint without being counted; after it, 0 of the 88 to 100 that reach one (5 setups: context path, matcher, DispatcherServlet mapping) | Verified | `PathBypassTest`; compares with a twin application without RateGuard. The "before" count includes 3 `*.do` URLs per setup outside the protected paths, which a later version of the test no longer counts |
+| One starter jar (same SHA-256) in the independent sample application: 16 of 16 combinations of Spring Boot 4.0.11, 4.1.3, 4.1.4, 4.2.1, Java 21 and 25, in memory and with Redis; 312 tests run, 0 failed, 0 skipped | Verified | `scripts/verify-starter.ps1` |
+| The libraries' own tests, recompiled: Spring Boot 4.0.11 and 4.1.3 on JDK 21, 4.2.1 on JDK 25, all pass (two fewer on 4.2, which has no Ant path matcher) | Verified | manual run in copies of the project |
+| Before the fix, an unprotected endpoint reached protected code 5 times out of 5 at a limit of 2 through an async dispatch or a forward from an exception handler, and includes and forwards from error pages were not counted either; plain and nested forwards already were. After it: 2 of 5 on every route, charged once, also with the filter registered twice | Verified | `InternalDispatchTest` in the sample application |
+| The tests catch the bugs they target: 24 of 24 planted bugs, 1 after a test was added for it | Verified (mutation check) | manual run |
+| Redis over TLS with a private certificate from the host's SSL bundle; without the bundle the connection is refused | Verified | `HostRedisTest` |
+| Compose stack with default settings: 5 of 12 accepted across both instances; 22 of 22 playground checks | Measured | `scripts/verify-shared-quota.ps1`, `scripts/verify-playground.ps1 -Faults` |
