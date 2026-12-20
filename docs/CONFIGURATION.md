@@ -84,6 +84,8 @@ Behind a reverse proxy in `IP` mode, set
 IP from trusted proxies. The service never parses `X-Forwarded-For` itself,
 because clients can forge it.
 
+Settings of the optional web page: [PLAYGROUND.md](PLAYGROUND.md).
+
 ## Observability
 
 | Endpoint / metric | Purpose |

@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: rateguard-playground
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true    # a request naming a url, header or method is refused
+      accept-float-as-int: false
+
+server:
+  port: 8090
+  # Loopback only. The container overrides this, and Compose publishes the port on 127.0.0.1 only.
+  address: ${PLAYGROUND_BIND_ADDRESS:127.0.0.1}
+  forward-headers-strategy: none
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+playground:
+  target-base-url: ${PLAYGROUND_TARGET:http://localhost:8080}
+  # Comma-separated pool used only by the playground; the backend must accept the same keys.
+  # One key per client, plus spares that make "reset" possible. Never commit real keys.
+  api-keys: ${PLAYGROUND_API_KEYS:}
+  clients: client-a,client-b
+  allowed-hosts: "localhost,127.0.0.1,[::1]"
+  max-requests: 20
+  max-concurrency: 5
+  request-timeout: 3s
+  run-timeout: 15s
+  max-response-bytes: 16384
+  runs-per-minute: 20
+  # Must equal the backend's window; Compose sets both from RATEGUARD_WINDOW. A key replaced by
+  # "New identity" rests for this long plus 5 s. For a customised token bucket use its full refill time.
+  quota-window: ${RATEGUARD_WINDOW:60s}

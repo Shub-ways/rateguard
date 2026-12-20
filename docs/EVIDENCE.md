@@ -155,3 +155,20 @@ Generated summary: [benchmarks/results/SUMMARY.md](../benchmarks/results/SUMMARY
 Open-loop latency at a target arrival rate; unthrottled latency (no CPU
 caps); D with a larger nginx CPU allowance; Redis Cluster; anything on
 server hardware.
+
+## API playground (2026-12-20)
+
+Environment: the same laptop, Docker Desktop 29.9.3, JDK 25.0.5.1. These are
+correctness checks, **not benchmarks**; no performance was measured.
+
+| Fact | Type | Source |
+| --- | --- | --- |
+| The original suite is unchanged and passes: **128 run, 0 failures, 0 skipped** (68 + 13 + 47) | Verified | `mvn clean test`, the three RateGuard modules |
+| New playground suite: **75 run, 0 failures, 0 skipped** | Verified | `mvn clean test`, `rateguard-playground` |
+| JDK 25 `HttpClient` defaults: one `send()` of a GET reached a connection-dropping server **twice**; with `jdk.httpclient.redirects.retrylimit=1`, once | Measured (single experiment) | fixed setting covered by `BackendClientTest`, `StartedApplicationTest` |
+| Playground → balancer → 2 RateGuard processes → Redis: 12 requests, limit 5: 5 × 200, 7 × 429, 6 per instance; a parallel burst of 20 also accepts exactly 5 | Verified | `RealBackendIntegrationTest` |
+| A new identity gets a fresh quota; the other client's quota and all existing Redis keys stay | Verified | `RealBackendIntegrationTest` |
+| The rest period of a replaced key follows `RATEGUARD_WINDOW` (window + 5 s) | Verified + Measured | `PlaygroundHttpTest.resetSwitchesToANewKeyAndThenWaitsForTheCooldown` (10 min window); live stack with a 20 s window: a used-up key came back with its full quota |
+| Full Compose stack with the real nginx: 22 of 22 checks passed, including Redis, app and nginx outages | Measured | `scripts/verify-playground.ps1 -Faults` |
+| The stack without the profile still works: 12 requests, 5 accepted, `app-a=6, app-b=6` | Measured | `scripts/verify-shared-quota.ps1` |
+| Page states (loading, countdown, 503, manual retry, timeout, server gone) and no console or CSP errors | Measured (manual, headless Edge) | not automated in CI |
