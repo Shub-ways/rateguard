@@ -220,3 +220,44 @@ measurement of the worst case, not a throughput benchmark.
 
 Sizes differ slightly from the table above because the skiplist's layout is
 partly random.
+
+## Redis outage resilience (2026-12-20)
+
+Environment: the same laptop, Docker Desktop 29.9.3, `redis:7.4.2-alpine`.
+Timings are single observations from fault tests, **not benchmarks**.
+
+| Fact | Type | Source |
+| --- | --- | --- |
+| Full suite: **273 run, 0 failures, 0 skipped** (88 core + 33 redis + 77 service + 75 playground), 46 of them new; no existing test case was changed | Verified | `mvn clean test`, RateGuard and playground modules run separately |
+| 64 concurrent requests when a probe is due: exactly 1 reaches the backend, 63 are answered meanwhile | Verified | `CircuitBreakerRateLimiterTest` |
+| Frozen Redis, open circuit, one client thread for 3 s: 526 to 1,130 requests answered in four runs, 2 of them waited for a timeout (the probes) | Verified | `RedisOutageTest.frozenRedisCostsAFewTimeoutsAndThenNothing` (asserts at most 3) |
+| `LOCAL_FALLBACK`, 2 instances, Redis frozen, 400 concurrent requests from 2 clients, limit 20: each instance accepts exactly 10 per client | Verified | `RedisOutageTest` |
+| A quota used up before an outage is still used up after it, and the stored state is byte-identical (window algorithms); all three Redis algorithms | Verified | `RedisOutageTest.anExhaustedQuotaIsStillExhaustedAfterRecovery` |
+| `FAIL_CLOSED`, 2 instances, Redis cut off and then frozen under traffic, quota 300: never more than 300 accepted (278 to 284 in seven runs), only 200, 429 and 503 | Verified | `RedisOutageTest` |
+| Redis restarted under another IP address, same host name: used again with its stored quota. **Without the fix the same test fails** ("not used again within 30 s") | Verified | `RedisAddressChangeTest`, RateGuard and Redis in containers on one Docker network |
+| Local fallback capacity of 10,000: 40,000 new clients from 32 threads, exactly 10,000 accepted. With evictions running meanwhile, no slot is lost or used twice | Verified | `BoundedClientsTest` |
+| Clients beyond the capacity get 503 and count as `fail_closed`, also under concurrency (64 threads, 1,280 clients, room for 10: 10 × 200, 1,270 × 503); the endpoint is never reached | Verified | `FailureOutcomeTest` |
+| The tests catch the bugs they target: 15 planted bugs, e.g. several probes, late results changing the state, the old name lookup, capacity checked without reserving a slot. Each fails at least one test | Verified (mutation check) | manual run; 3 tests were strengthened because the bug first went unnoticed |
+| Compose stack with default settings: 5 of 12 accepted across both instances; 22 of 22 playground checks | Measured | `scripts/verify-shared-quota.ps1`, `scripts/verify-playground.ps1 -Faults` |
+| Compose stack with `LOCAL_FALLBACK`, limit 5, Redis frozen: 100 concurrent requests, 4 accepted (2 per instance), 96 × 429, no 5xx. Restarting app-a during the outage gave the same client 2 more there | Measured | manual run |
+
+Observations before and after, each from one run in containers (2 CPUs per app):
+
+| Situation | Before | After |
+| --- | --- | --- |
+| Frozen Redis, 10 requests one after the other | 508–518 ms each | 6–13 ms each, circuit open |
+| Redis back after a 40 s outage | 31.3 s until it was used again | 1.1 s |
+| Redis back under a new IP address | not within 75 s | at the first request |
+| App started while the Redis host drops packets, 100 concurrent requests | last answer after 51.6 s | 3.9 s |
+
+"Before" in the second and fourth rows is an intermediate build of this change,
+with the breaker but without the reconnect and first-contact fixes.
+
+**Cost while Redis is healthy:** about 25 ns per call on one thread and about
+1.3 µs with 8 threads on one breaker, measured with a small loop, not JMH. Over
+HTTP, 4 alternating rounds with and without the breaker showed no consistent
+difference (p50 14–71 ms with, 13–22 ms without; the 71 ms was the first round).
+Throughput was not benchmarked.
+
+**Not verified:** Redis Cluster and Sentinel failover; more than two instances;
+a Redis server clock that jumps during an outage.

@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Circuit breaker for Redis,** on by default. After 5 consecutive failures
+  Redis is left alone and the failure mode applies at once, instead of after a
+  timeout per request. One request per second probes Redis. Recovery can
+  therefore take up to about 1 s longer. Settings:
+  `rateguard.redis.circuit-breaker.*`; `enabled=false` restores the old behaviour.
+- **New failure mode `LOCAL_FALLBACK`** (opt-in; the default is still
+  `FAIL_CLOSED`): while Redis is down, each instance limits clients with its own
+  token bucket. Limits are approximate during that time, and responses carry
+  `X-RateGuard-Enforcement: local`.
+- **Faster recovery:** a lost Redis connection is retried at least once per
+  second (before: up to 30 s apart), and the host name is looked up again each
+  time. Before, instances kept using the old address if Redis came back under a
+  new one.
+- **Metrics:** `rateguard.circuit.state`, `.transitions`, `.skipped`,
+  `rateguard.fallback.clients`, and the outcomes `local_allowed` and
+  `local_rejected`.
+- **Outage log lines** appear at most every 10 s if Redis fails and answers in
+  turn. Before, they could repeat for every request.
 - **Redis sliding-window log:** `rateguard.algorithm=SLIDING_WINDOW_LOG` now
   works with `rateguard.backend=REDIS`. It enforces an exact rolling window
   across instances with one atomic Lua script on a sorted set. Startup used to
@@ -15,6 +33,7 @@
   still 8080).
 - **Tests:** 75 new playground tests and 25 for the Redis sliding-window log.
   One old case, which expected that algorithm to be refused, was removed.
+  46 more for outages.
 
 ## v1.0.0 (2026-11-27)
 

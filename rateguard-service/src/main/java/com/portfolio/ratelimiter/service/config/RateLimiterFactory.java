@@ -60,6 +60,21 @@ public final class RateLimiterFactory {
         };
     }
 
+    /**
+     * This instance's share of the configured quota as a token bucket, for failure mode
+     * LOCAL_FALLBACK. The refill rates of all instances add up to exactly the configured rate: the
+     * refill period is stretched, so nothing is rounded. The burst capacity is rounded down, but is
+     * at least one request, or a client could never get through.
+     */
+    static TokenBucketRateLimiter localFallback(RateGuardProperties properties, Clock clock) {
+        TokenBucketSettings whole = properties.algorithm() == Algorithm.TOKEN_BUCKET
+                ? TokenBucketSettings.of(properties)
+                : new TokenBucketSettings(properties.limit(), properties.limit(), properties.window());
+        RateGuardProperties.LocalFallback config = properties.redis().localFallback();
+        return new TokenBucketRateLimiter(Math.max(1, whole.capacity() / config.instances()), whole.refillTokens(),
+                whole.refillPeriod().multipliedBy(config.instances()), clock, config.maxClients());
+    }
+
     /** The value reported as {@code X-RateLimit-Limit}, for startup logging. */
     public static long effectiveLimit(RateGuardProperties properties) {
         return properties.algorithm() == Algorithm.TOKEN_BUCKET

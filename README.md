@@ -26,7 +26,7 @@ single atomic Lua script per request.
 | --- | --- | --- |
 | **Shared quota** | 1,000 concurrent requests from one client, quota 100: **exactly 100 accepted, 900 rejected** | 2 app instances behind nginx, shared Redis, 6 of 6 k6 trials, 0 errors ([evidence](docs/EVIDENCE.md)) |
 | **Performance fix** | Redis-path throughput **+113% to +117%**, p99 latency **−27%** (108 → 79 ms) | One scenario (1 instance + Redis, 50 virtual users), old and new builds alternated in the same session on a 15 W laptop ([case study](docs/CASE-STUDY.md)) |
-| **Tests** | **227 automated tests, 0 skipped** (152 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
+| **Tests** | **273 automated tests, 0 skipped** (198 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
 
 Every figure links to committed raw data and its method. Numbers come from
 one laptop (i5-1335U, app containers capped at 2 CPUs), so compare ratios,
@@ -59,9 +59,10 @@ flowchart LR
 - **In Redis**, one Lua script per request reads, checks, updates and sets the
   expiry in a single atomic step, using Redis server time. All instances
   therefore share one exact quota.
-- **If Redis is down**, the service answers 503 (`FAIL_CLOSED`, the default)
-  or lets requests through (`FAIL_OPEN`). An outage is never reported as a
-  429.
+- **If Redis is down**, the service answers 503 (`FAIL_CLOSED`, the default),
+  lets requests through (`FAIL_OPEN`), or limits each client inside each
+  instance (`LOCAL_FALLBACK`, approximate). A circuit breaker stops requests
+  from waiting for a Redis that doesn't answer.
 
 ## Algorithms
 
@@ -116,7 +117,7 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 ## Tests
 
 ```powershell
-mvn clean test     # RateGuard: 68 core + 33 redis + 51 service = 152; playground: 75
+mvn clean test     # RateGuard: 88 core + 33 redis + 77 service = 198; playground: 75
 ```
 
 - **Core:** contract tests run against all 4 algorithms, including exact
@@ -127,7 +128,8 @@ mvn clean test     # RateGuard: 68 core + 33 redis + 51 service = 152; playgroun
     3,000 random requests;
   - 2 real instances on one Redis accept exactly 100 of 1,000 concurrent
     requests;
-  - Redis down at startup, paused mid-traffic, or connections killed.
+  - Redis down at startup, frozen or cut off under traffic, and back again:
+    circuit breaker, local fallback, used-up quotas that stay used up, a new Redis IP address.
 - **Playground:** faults, limits, browser protections and key secrecy, plus a
   run against 2 real RateGuard processes and a real Redis.
 - **Without Docker,** the Testcontainers tests skip themselves. CI has Docker
@@ -141,8 +143,9 @@ mvn clean test     # RateGuard: 68 core + 33 redis + 51 service = 152; playgroun
   interface, and switching to Redis is a configuration value.
 - **Fail closed on identity.** API-key mode never falls back to IP.
 - **An infrastructure failure is not a rate-limit violation.** Redis
-  outages produce 503 or a pass-through, never a 429, and health probes stay
-  up.
+  outages produce 503 or a pass-through, and health probes stay up. A 429
+  always means that a limiter counted the requests, Redis or the local
+  fallback.
 - **Injectable `java.time.Clock` everywhere,** so time-dependent tests are
   deterministic.
 - **Evidence over claims.** Every published number is recomputed from

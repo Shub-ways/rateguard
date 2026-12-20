@@ -42,6 +42,7 @@ x-app-env: &app-env
   RATEGUARD_LIMIT: ${RATEGUARD_LIMIT:-5}
   RATEGUARD_WINDOW: ${RATEGUARD_WINDOW:-60s}
   RATEGUARD_REDIS_FAILUREMODE: ${RATEGUARD_REDIS_FAILUREMODE:-FAIL_CLOSED}
+  RATEGUARD_REDIS_LOCALFALLBACK_INSTANCES: "2"   # app-a and app-b; only used with LOCAL_FALLBACK
   # Required; taken from your shell or a git-ignored .env file, never from this repo.
   # The optional playground's own keys are appended; blank entries are ignored.
   RATEGUARD_API_KEYS: ${RATEGUARD_API_KEYS:?Set RATEGUARD_API_KEYS in your shell or in .env (see .env.example)},${PLAYGROUND_API_KEYS:-}

@@ -7,8 +7,9 @@ package com.portfolio.ratelimiter.core;
  *
  * <p>This is deliberately <em>not</em> a {@link RateLimitResult}: "the client
  * exceeded its quota" and "the infrastructure is down" are different
- * situations, and callers decide how to handle the latter (fail open or fail
- * closed). In-memory limiters never throw it.
+ * situations, and callers decide how to handle the latter (fail open, fail
+ * closed or limit locally). In-memory limiters throw it only if they were given
+ * a maximum number of clients and have reached it.
  *
  * <p>Messages must not contain client identifiers.
  */

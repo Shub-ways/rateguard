@@ -64,8 +64,19 @@ rateguard:
     key-prefix: rateguard
     # FAIL_CLOSED: 503 + Retry-After while Redis is unreachable (protection first)
     # FAIL_OPEN:   requests pass unlimited while Redis is unreachable (availability first)
+    # LOCAL_FALLBACK: each instance limits on its own meanwhile; approximate (see local-fallback)
     failure-mode: FAIL_CLOSED
     unavailable-retry-after: 5s
     # REDIS_SERVER: windows/refills use Redis TIME (one clock for all instances)
     # APPLICATION:  each instance's own clock (tests only; sensitive to clock skew)
     time-source: REDIS_SERVER
+    # After this many consecutive failures Redis is left alone, and the failure mode applies
+    # at once instead of after a timeout. One request per recovery-interval probes Redis.
+    circuit-breaker:
+      enabled: true
+      failure-threshold: 5
+      recovery-interval: 1s
+    # Only used when failure-mode = LOCAL_FALLBACK.
+    local-fallback:
+      instances: 1          # set to the number of app instances: each enforces limit / instances
+      max-clients: 10000    # buckets per instance; further clients get 503

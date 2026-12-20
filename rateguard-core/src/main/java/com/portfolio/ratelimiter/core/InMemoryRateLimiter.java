@@ -3,6 +3,7 @@ package com.portfolio.ratelimiter.core;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
 
 /**
@@ -21,15 +22,37 @@ import java.util.function.LongSupplier;
  * clock), which prevents a request that read the clock early from being
  * applied after a later one and dragging the state back into an older window.
  *
+ * <h2>Memory</h2>
+ * One state object per key, until {@link #evictExpired()} removes it. By default the number of keys
+ * is not limited. With {@code maxClients}, requests of further new keys fail with
+ * {@link RateLimiterUnavailableException} until an eviction makes room. Existing state is never
+ * dropped early, because that would hand its client a fresh quota.
+ *
  * @param <S> per-key mutable state
  */
 public abstract class InMemoryRateLimiter<S> implements RateLimiter {
 
     private final ConcurrentHashMap<String, S> states = new ConcurrentHashMap<>();
     private final LongSupplier nowMillis;
+    private final int maxClients;
+    /** Keys holding state, maintained only if {@code maxClients} is set: exact, unlike the map's size(). */
+    private final AtomicInteger clients = new AtomicInteger();
 
     protected InMemoryRateLimiter(LongSupplier nowMillis) {
+        this(nowMillis, Integer.MAX_VALUE);
+    }
+
+    /** @param maxClients most keys to hold state for; {@link Integer#MAX_VALUE} means unlimited */
+    protected InMemoryRateLimiter(LongSupplier nowMillis, int maxClients) {
         this.nowMillis = Objects.requireNonNull(nowMillis, "clock");
+        if (maxClients < 1) {
+            throw new IllegalArgumentException("maxClients must be >= 1");
+        }
+        this.maxClients = maxClients;
+    }
+
+    private boolean bounded() {
+        return maxClients != Integer.MAX_VALUE;
     }
 
     @Override
@@ -37,11 +60,18 @@ public abstract class InMemoryRateLimiter<S> implements RateLimiter {
         Objects.requireNonNull(key, "key");
         RateLimitResult[] result = new RateLimitResult[1];
         states.compute(key, (k, state) -> {
+            if (state == null && bounded() && clients.incrementAndGet() > maxClients) {
+                clients.decrementAndGet();
+                return null; // full: leave the key absent
+            }
             long now = nowMillis.getAsLong();
             S current = (state != null) ? state : newState(now);
             result[0] = acquire(current, now);
             return current;
         });
+        if (result[0] == null) {
+            throw new RateLimiterUnavailableException("In-memory limiter is at its limit of tracked clients");
+        }
         return result[0];
     }
 
@@ -65,6 +95,9 @@ public abstract class InMemoryRateLimiter<S> implements RateLimiter {
                 return state;
             });
             if (evicted[0]) {
+                if (bounded()) {
+                    clients.decrementAndGet(); // only now that the key is gone, or the map could briefly exceed it
+                }
                 removed++;
             }
         }

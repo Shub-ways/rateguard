@@ -169,9 +169,11 @@ All three are covered by tests.
 | --- | --- | --- |
 | `FAIL_CLOSED` (default) | **503** `rate_limiter_unavailable` with `Retry-After` (`rateguard.redis.unavailable-retry-after`, 5 s). No `X-RateLimit-*` headers. | **Protection first.** Limits are never bypassed, but a Redis outage becomes an API outage for protected endpoints. |
 | `FAIL_OPEN` | Request proceeds, with no `X-RateLimit-*` headers, because no decision was made. | **Availability first.** The API keeps working, but clients are unlimited while Redis is down. Abuse protection must then come from elsewhere (WAF, upstream limits). |
+| `LOCAL_FALLBACK` | Each instance limits clients with its own token bucket. Responses carry `X-RateGuard-Enforcement: local`. | **In between.** The API keeps working and clients stay limited, but [only approximately](#local-fallback). |
 
-- **Never a 429:** an infrastructure failure is never reported as a 429. A
-  429 always means a real decision that the quota is exhausted.
+- **Never a false 429:** an infrastructure failure is never reported as a 429.
+  A 429 always means that a limiter counted the client's requests: Redis or,
+  with `LOCAL_FALLBACK`, this instance's own bucket.
 - **Invalid credentials:** these still get 401 during an outage, because
   identification happens before Redis is contacted.
 - **Liveness and readiness stay UP during an outage.** Spring's Redis health
@@ -184,14 +186,18 @@ All three are covered by tests.
   - Lettuce reconnects automatically, but while disconnected it **rejects
     commands immediately** instead of queueing them.
   - `spring.data.redis.connect-timeout` and `timeout` are both 500 ms.
-  - So a request during an outage waits at most about 500 ms before the
-    policy applies.
+  - So a request that tries Redis during an outage waits at most about 500 ms
+    before the policy applies. The [circuit breaker](#circuit-breaker) spares
+    almost all requests even that.
 - **Startup:** connections are lazy, so the service starts even if Redis is
   down, and the failure mode applies from the first request.
 - **Recovery:**
-  - Once Redis answers again, the next request is decided normally, and
-    state in Redis is preserved.
-  - Dropped connections (`CLIENT KILL`) are re-established automatically.
+  - Once Redis answers again, the next probe closes the circuit, and
+    requests are decided normally. Recovery only reads and counts as usual: it
+    never resets or rewrites a counter, so a quota that was used up before the
+    outage is still used up.
+  - Dropped connections are retried at least once per second, and the host name
+    is looked up each time, so Redis may come back under another address.
 - **A timeout does not mean "not executed".**
   - **Refused connections:** if Redis is unreachable (connection refused),
     the script never runs and no quota is used.
@@ -209,13 +215,77 @@ All three are covered by tests.
   - **Mitigation:** size `spring.data.redis.timeout` well above normal
     Redis latency. The Milestone 5 benchmarks measure that latency.
 
+### Circuit breaker
+
+With a frozen Redis, every request would wait for its own timeout and hold a
+server thread meanwhile. `CircuitBreakerRateLimiter` prevents that:
+
+```mermaid
+stateDiagram-v2
+    CLOSED --> OPEN: 5 consecutive failures
+    OPEN --> HALF_OPEN: after 1 s, one request becomes the probe
+    HALF_OPEN --> CLOSED: Redis decided it (200 or 429)
+    HALF_OPEN --> OPEN: it failed
+```
+
+- **While open or half-open,** requests don't touch Redis; the failure mode
+  applies immediately. Only one request per interval and instance is the probe,
+  however many arrive. It's an ordinary request: if Redis is still frozen, it
+  waits for the timeout and then gets the failure mode.
+- **What counts as a failure:** no connection, a timeout, or an error or unusable
+  reply from Redis. A quota rejection doesn't; it proves that Redis works. Nor
+  does a timeout during which Redis decided another request: then Redis is up,
+  and the request was merely slow.
+- **Requests in flight** when the state changes don't affect the new state.
+- **Each instance has its own breaker.** For about a second, one instance may use
+  Redis again while another still applies the failure mode.
+- **Cost:** requests that are already waiting when Redis freezes still wait for
+  their timeout. After Redis is back, up to one interval passes until the next
+  probe. A stall longer than the timeout that hits 5 requests and lets none
+  through opens the circuit, so it can last up to a second longer than without
+  a breaker.
+
+### Local fallback
+
+`LOCAL_FALLBACK` uses the in-memory token bucket, whatever the configured
+algorithm. With `local-fallback.instances: N`, each instance gets a capacity of
+`limit / N` (rounded down, at least 1) and 1/N of the refill rate, which is
+exact. Example: limit 5 per 60 s on 2 instances is 2 requests at once, then one
+per 24 s, on each.
+
+**These limits are not globally exact.** Instances can't see each other's
+requests, so:
+
+- **Uneven load balancing** rejects a client on one instance while another still
+  has room. If the number of running instances differs from N, the total is off
+  by the same factor.
+- **The local bucket starts full.** A client that had used up its quota in Redis
+  gets the local share once more. Between outages the bucket refills at its
+  normal rate and isn't reset.
+- **A token bucket isn't a window.** In any window, up to the burst plus one
+  window's refill can pass: at most twice the limit. That's also the fixed
+  window's worst case, but looser than the sliding-window log.
+- **Nothing is copied back.** Redis never learns about requests accepted locally,
+  so after recovery the client continues with whatever quota Redis last stored.
+- **An instance restart during an outage** forgets its buckets: its clients start
+  again with a full local share. If *Redis* restarts without persistence, the
+  shared quotas are gone too, as described under [Keys and TTL](#keys-and-ttl).
+
+**Memory is bounded.** An instance keeps at most `max-clients` buckets. Buckets
+that are full again are removed every `eviction-interval`; if there's no room,
+clients without a bucket get 503. Dropping a bucket that is in use would be
+simpler, but it would hand out fresh quotas to whoever causes the most churn.
+
 ### Signals
 
 | Signal | Meaning |
 | --- | --- |
 | `rateguard.requests{outcome="fail_open"}` / `{outcome="fail_closed"}` | Requests handled by the failure policy |
+| `rateguard.requests{outcome="local_allowed"}` / `{outcome="local_rejected"}` | Requests decided by the local fallback; `allowed` / `rejected` are Redis decisions only |
+| `rateguard.circuit.state{state="open"}` | 1 while Redis is being left alone |
+| `WARN Circuit breaker opened …` / `INFO Circuit breaker closed …` | Logged once per outage, not per probe |
 | `rateguard.backend.available` | 1 if the last decision reached Redis, otherwise 0 |
-| `WARN Rate-limit backend unavailable, applying <MODE>: <cause>` | Logged once per outage, not per request |
+| `WARN Rate-limit backend unavailable, applying <MODE>: <cause>` | Logged once per outage, not per request, and at most every 10 s |
 | `INFO Rate-limit backend available again` | Logged once on recovery |
 
 Client identifiers never appear in these log lines or in metric tags.
@@ -240,7 +310,10 @@ request.
 | Invalid credentials create no Redis state | `RedisMultiInstanceTest.invalidCredentialsNeverTouchRedis` |
 | Key format, hashing, bounded TTL, expiry = new client | `RedisRateLimiterTest`, `RedisMultiInstanceTest` |
 | Redis down at startup (both modes), paused mid-traffic (timeouts), recovery with state preserved, `CLIENT KILL` reconnection, log lines | `RedisFailureModeTest` |
-| Failure-policy logic without Docker | `FailurePolicyHttpTest` |
+| Circuit breaker states, single probe under concurrency, requests in flight across a state change | `CircuitBreakerRateLimiterTest` (no Docker) |
+| Redis frozen or cut off under traffic, repeated outages, used-up quota after recovery, 2 instances with `LOCAL_FALLBACK` | `RedisOutageTest` |
+| Redis restarted under a new IP address (RateGuard and Redis in one Docker network, Docker's DNS) | `RedisAddressChangeTest` |
+| Failure-policy and local-fallback logic without Docker | `FailurePolicyHttpTest`, `LocalFallbackTest`, `FailureOutcomeTest`, `BoundedClientsTest` |
 
 These tests are **skipped automatically** when Docker is unavailable
 (`@Testcontainers(disabledWithoutDocker = true)`), so the rest of the suite

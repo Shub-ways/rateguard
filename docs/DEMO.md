@@ -40,12 +40,12 @@ that the claims are backed by CI and evidence.
 | 8–14 s | Terminal: `docker compose ps` | "Redis, two app instances and the load balancer are all running." |
 | 14–34 s | `./scripts/verify-shared-quota.ps1 -Requests 12` | "Twelve requests from one client, limit five. They alternate between app-a and app-b. Remaining counts down four to zero *across* both instances, then everything is 429. Exactly five succeed. With a per-instance counter it would have been ten." |
 | 34–48 s | Outage commands below | "If Redis goes down, the service answers 503, an infrastructure error, not a fake rate-limit 429. When Redis is back, enforcement resumes." |
-| 48–60 s | Actions run (227 tests, 0 skipped), then the case-study table | "CI runs all 227 automated tests, 152 for RateGuard and 75 for its playground, including Testcontainers against real Redis, and fails on any skip. Benchmarking found a lock in the Redis path; fixing it more than doubled that path's throughput in a controlled before/after test." |
+| 48–60 s | Actions run (273 tests, 0 skipped), then the case-study table | "CI runs all 273 automated tests, 198 for RateGuard and 75 for its playground, including Testcontainers against real Redis, and fails on any skip. Benchmarking found a lock in the Redis path; fixing it more than doubled that path's throughput in a controlled before/after test." |
 
-**Don't mix up the numbers.** The 227 automated tests (152 RateGuard + 75
+**Don't mix up the numbers.** The 273 automated tests (198 RateGuard + 75
 playground) run in CI. The 22 Docker Compose checks in
 `scripts/verify-playground.ps1 -Faults` are separate: they run by hand against
-a live stack and are not part of the 227 or of CI.
+a live stack and are not part of the 273 or of CI.
 
 **Outage commands.** These print status codes only, never the key:
 
