@@ -7,7 +7,7 @@ spring:
       # so an unreachable Redis does not prevent startup (the failure mode applies).
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
-      timeout: 500ms          # per-command timeout
+      timeout: 500ms          # per-command timeout; rateguard.redis uses both below
       connect-timeout: 500ms
 
 server:
@@ -67,6 +67,9 @@ rateguard:
     # LOCAL_FALLBACK: each instance limits on its own meanwhile; approximate (see local-fallback)
     failure-mode: FAIL_CLOSED
     unavailable-retry-after: 5s
+    # RateGuard has its own connection. Here it takes the timeouts set under spring.data.redis.
+    command-timeout: ${spring.data.redis.timeout}
+    connect-timeout: ${spring.data.redis.connect-timeout}
     # REDIS_SERVER: windows/refills use Redis TIME (one clock for all instances)
     # APPLICATION:  each instance's own clock (tests only; sensitive to clock skew)
     time-source: REDIS_SERVER

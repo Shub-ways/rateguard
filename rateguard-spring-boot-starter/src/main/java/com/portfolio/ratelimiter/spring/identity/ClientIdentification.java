@@ -1,4 +1,4 @@
-package com.portfolio.ratelimiter.service.identity;
+package com.portfolio.ratelimiter.spring.identity;
 
 /** Result of mapping an HTTP request to a rate-limit client. */
 public sealed interface ClientIdentification {

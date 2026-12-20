@@ -1,4 +1,4 @@
-package com.portfolio.ratelimiter.service.config;
+package com.portfolio.ratelimiter.spring;
 
 import com.portfolio.ratelimiter.core.InMemoryRateLimiter;
 import com.portfolio.ratelimiter.core.RateLimiter;
@@ -7,10 +7,13 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.SchedulingConfigurer;
-import org.springframework.scheduling.config.ScheduledTaskRegistrar;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.InitializingBean;
 
 /**
  * Periodically removes idle client records from an in-memory limiter so memory
@@ -20,8 +23,11 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
  * indistinguishable from a brand-new client, so eviction never changes a
  * decision (covered by core and HTTP tests). With the Redis backend, whose keys
  * expire by TTL, only the {@link LocalFallback}'s buckets need it, if there are any.
+ *
+ * <p>Runs on a daemon thread of its own: using Spring's scheduler would mean switching on
+ * {@code @Scheduled} processing for the whole application.
  */
-public class ExpiredClientEvictor implements SchedulingConfigurer {
+public class ExpiredClientEvictor implements InitializingBean, DisposableBean {
 
     public static final String METRIC_TRACKED = "rateguard.clients.tracked";
     public static final String METRIC_FALLBACK_TRACKED = "rateguard.fallback.clients";
@@ -30,6 +36,8 @@ public class ExpiredClientEvictor implements SchedulingConfigurer {
 
     private final List<InMemoryRateLimiter<?>> limiters = new ArrayList<>();
     private final Duration interval;
+    /** Null if there is nothing to evict. */
+    private ScheduledExecutorService executor;
 
     public ExpiredClientEvictor(RateLimiter limiter, LocalFallback fallback, Duration interval,
                                 MeterRegistry meterRegistry) {
@@ -49,9 +57,28 @@ public class ExpiredClientEvictor implements SchedulingConfigurer {
     }
 
     @Override
-    public void configureTasks(ScheduledTaskRegistrar registrar) {
-        if (!limiters.isEmpty()) {
-            registrar.addFixedDelayTask(this::evictNow, interval);
+    public void afterPropertiesSet() {
+        if (limiters.isEmpty()) {
+            return;
+        }
+        executor = new ScheduledThreadPoolExecutor(1, task -> {
+            Thread thread = new Thread(task, "rateguard-eviction");
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.scheduleWithFixedDelay(() -> {
+            try {
+                evictNow();
+            } catch (RuntimeException e) { // would otherwise end the schedule
+                log.warn("Could not evict idle client records; trying again in {}", interval, e);
+            }
+        }, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    @Override
+    public void destroy() {
+        if (executor != null) {
+            executor.shutdownNow();
         }
     }
 

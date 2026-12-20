@@ -1,4 +1,4 @@
-package com.portfolio.ratelimiter.service;
+package com.portfolio.ratelimiter.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,26 +13,25 @@ import com.portfolio.ratelimiter.redis.RedisFixedWindowRateLimiter;
 import com.portfolio.ratelimiter.redis.RedisSlidingWindowLogRateLimiter;
 import com.portfolio.ratelimiter.redis.RedisTokenBucketRateLimiter;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import com.portfolio.ratelimiter.service.config.RateGuardConfiguration;
-import com.portfolio.ratelimiter.service.identity.ApiKeyClientIdentifier;
-import com.portfolio.ratelimiter.service.identity.ClientIdentifier;
-import com.portfolio.ratelimiter.service.identity.IpClientIdentifier;
+import com.portfolio.ratelimiter.spring.identity.ApiKeyClientIdentifier;
+import com.portfolio.ratelimiter.spring.identity.ClientIdentifier;
+import com.portfolio.ratelimiter.spring.identity.IpClientIdentifier;
 import io.lettuce.core.resource.ClientResources;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.boot.data.redis.autoconfigure.ClientResourcesBuilderCustomizer;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
 /** Configuration binding, algorithm selection and fail-fast validation, without starting a server. */
 class RateGuardConfigurationTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(RateGuardConfiguration.class);
+    private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(RateGuardAutoConfiguration.class))
+            .withPropertyValues("rateguard.protected-paths=/api/**");
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Algorithm.class)
@@ -121,8 +120,8 @@ class RateGuardConfigurationTest {
 
     @Test
     void redisBackendSelectsDistributedFixedWindowAndTokenBucket() {
-        ApplicationContextRunner redisRunner = runner
-                .withBean(StringRedisTemplate.class, () -> new StringRedisTemplate(new LettuceConnectionFactory()))
+        WebApplicationContextRunner redisRunner = runner
+                .withBean(LettuceConnectionFactory.class, () -> new LettuceConnectionFactory())
                 .withPropertyValues("rateguard.backend=REDIS", "rateguard.client-identification.api-keys=k1");
         redisRunner.withPropertyValues("rateguard.algorithm=FIXED_WINDOW")
                 .run(ctx -> assertThat(ctx.getBean(RateLimiter.class)).isInstanceOf(RedisFixedWindowRateLimiter.class));
@@ -132,7 +131,7 @@ class RateGuardConfigurationTest {
 
     @Test
     void redisBackendSelectsDistributedSlidingWindowLog() {
-        runner.withBean(StringRedisTemplate.class, () -> new StringRedisTemplate(new LettuceConnectionFactory()))
+        runner.withBean(LettuceConnectionFactory.class, () -> new LettuceConnectionFactory())
                 .withPropertyValues("rateguard.backend=REDIS", "rateguard.algorithm=SLIDING_WINDOW_LOG",
                         "rateguard.client-identification.api-keys=k1")
                 .run(ctx -> assertThat(ctx.getBean(RateLimiter.class))
@@ -141,8 +140,8 @@ class RateGuardConfigurationTest {
 
     @Test
     void oversizedRedisSlidingWindowLogFailsStartupWhileOtherAlgorithmsAcceptTheSameLimit() {
-        ApplicationContextRunner large = runner
-                .withBean(StringRedisTemplate.class, () -> new StringRedisTemplate(new LettuceConnectionFactory()))
+        WebApplicationContextRunner large = runner
+                .withBean(LettuceConnectionFactory.class, () -> new LettuceConnectionFactory())
                 .withPropertyValues("rateguard.limit=10001", "rateguard.client-identification.api-keys=k1");
         large.withPropertyValues("rateguard.backend=REDIS", "rateguard.algorithm=SLIDING_WINDOW_LOG").run(ctx -> {
             assertThat(ctx).hasFailed();
@@ -160,7 +159,7 @@ class RateGuardConfigurationTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = Algorithm.class, names = "SLIDING_WINDOW_COUNTER")
     void redisBackendRefusesAlgorithmsItDoesNotImplement(Algorithm algorithm) {
-        runner.withBean(StringRedisTemplate.class, () -> new StringRedisTemplate(new LettuceConnectionFactory()))
+        runner.withBean(LettuceConnectionFactory.class, () -> new LettuceConnectionFactory())
                 .withPropertyValues("rateguard.backend=REDIS", "rateguard.algorithm=" + algorithm.name(),
                         "rateguard.client-identification.api-keys=k1")
                 .run(ctx -> {
@@ -182,23 +181,23 @@ class RateGuardConfigurationTest {
 
     @Test
     void lostRedisConnectionsAreRetriedAtLeastOncePerSecond() {
-        runner.withPropertyValues("rateguard.client-identification.mode=IP").run(ctx -> {
-            ClientResources.Builder builder = ClientResources.builder();
-            ctx.getBean(ClientResourcesBuilderCustomizer.class).customize(builder);
-            ClientResources resources = builder.build();
-            try {
-                for (int attempt = 1; attempt <= 100; attempt++) {
-                    assertThat(resources.reconnectDelay().createDelay(attempt)).isLessThanOrEqualTo(Duration.ofSeconds(1));
-                }
-            } finally {
-                resources.shutdown(0, 0, TimeUnit.SECONDS);
-            }
-        });
+        AtomicReference<ClientResources> used = new AtomicReference<>();
+        runner.withBean(LettuceConnectionFactory.class, () -> new LettuceConnectionFactory())
+                .withPropertyValues("rateguard.backend=REDIS", "rateguard.client-identification.mode=IP").run(ctx -> {
+                    ClientResources resources = ctx.getBean(RateGuardRedisConnection.class).factory()
+                            .getClientConfiguration().getClientResources().orElseThrow();
+                    for (int attempt = 1; attempt <= 100; attempt++) {
+                        assertThat(resources.reconnectDelay().createDelay(attempt))
+                                .isLessThanOrEqualTo(Duration.ofSeconds(1));
+                    }
+                    used.set(resources);
+                });
+        assertThat(used.get().eventExecutorGroup().isShuttingDown()).as("closed with the application").isTrue();
     }
 
     @Test
     void filterCanBeDisabled() {
         runner.withPropertyValues("rateguard.enabled=false", "rateguard.client-identification.mode=IP")
-                .run(ctx -> assertThat(ctx.getBean(FilterRegistrationBean.class).isEnabled()).isFalse());
+                .run(ctx -> assertThat(ctx).doesNotHaveBean(FilterRegistrationBean.class));
     }
 }

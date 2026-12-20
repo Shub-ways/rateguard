@@ -1,0 +1,2 @@
+com.portfolio.ratelimiter.spring.RateGuardAutoConfiguration
+com.portfolio.ratelimiter.spring.UnsupportedWebApplicationAutoConfiguration

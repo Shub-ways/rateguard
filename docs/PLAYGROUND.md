@@ -17,7 +17,7 @@ Put at least 3 random keys (8 is comfortable) in `PLAYGROUND_API_KEYS` in your
 `.env`. Don't reuse keys from `RATEGUARD_API_KEYS`. Then:
 
 ```powershell
-mvn -DskipTests package
+mvn -DskipTests clean package
 docker compose --profile playground up --build -d      # http://localhost:8090
 ./scripts/verify-playground.ps1 -Faults                # optional; briefly stops Redis, app-b and nginx
 docker compose --profile playground down

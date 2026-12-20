@@ -3,7 +3,7 @@ package com.portfolio.ratelimiter.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.dockerjava.api.DockerClient;
-import com.portfolio.ratelimiter.service.web.RateLimitFilter;
+import com.portfolio.ratelimiter.spring.RateLimitFilter;
 import java.io.File;
 import java.net.URI;
 import java.net.http.HttpClient;

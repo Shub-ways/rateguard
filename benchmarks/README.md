@@ -21,7 +21,7 @@ rounds.
 ## Reproduce
 
 ```powershell
-mvn -DskipTests package; docker compose build
+mvn -DskipTests clean package; docker compose build
 ./benchmarks/jmh/run-jmh.ps1        # about 20 min; -Quick for a smoke test
 ./benchmarks/k6/run-k6.ps1          # about 40 min; see the script's -? help for options
 python benchmarks/summarize.py      # regenerates results/SUMMARY.md

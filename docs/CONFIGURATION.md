@@ -2,22 +2,23 @@
 
 All settings are under `rateguard.*` in
 [application.yml](../rateguard-service/src/main/resources/application.yml).
-Invalid values stop the application at startup instead of failing at
-request time.
+Invalid values and unknown names stop the application at startup instead of
+failing at request time or being ignored. The same settings apply to your own application if it uses the
+[starter](STARTER.md); the service is just its first user.
 
 ## Running
 
 Requires JDK 25 and Maven 3.9+.
 
 ```powershell
-mvn -DskipTests package
+mvn -DskipTests clean package
 
 # Authenticated mode (default): keys come from the environment, never from committed files
 $env:RATEGUARD_API_KEYS = "demo-key-123,demo-key-456"
-java -jar rateguard-service/target/rateguard-service-1.0.0.jar
+java -jar rateguard-service/target/rateguard-service-1.1.0-SNAPSHOT.jar
 
 # Local demo mode: one quota per client IP, no key needed
-java -jar rateguard-service/target/rateguard-service-1.0.0.jar --spring.profiles.active=demo
+java -jar rateguard-service/target/rateguard-service-1.1.0-SNAPSHOT.jar --spring.profiles.active=demo
 ```
 
 ```console
@@ -58,7 +59,7 @@ succeeds.
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `rateguard.enabled` | `true` | Master switch for the filter |
+| `rateguard.enabled` | `true` | Master switch. If `false`, RateGuard adds nothing to the application and needs no other setting |
 | `rateguard.backend` | `IN_MEMORY` | `IN_MEMORY` (per instance) or `REDIS` (shared by all instances) |
 | `rateguard.algorithm` | `FIXED_WINDOW` | `FIXED_WINDOW`, `SLIDING_WINDOW_LOG`, `SLIDING_WINDOW_COUNTER`, `TOKEN_BUCKET` (Redis: all except `SLIDING_WINDOW_COUNTER`) |
 | `rateguard.limit` | `5` | Requests per window. At most 10,000 for `SLIDING_WINDOW_LOG` on `REDIS` ([why](DISTRIBUTED.md#maximum-limit)) |
@@ -66,12 +67,13 @@ succeeds.
 | `rateguard.token-bucket.capacity` | `limit` | Max burst (token bucket only) |
 | `rateguard.token-bucket.refill-tokens` | `limit` | Tokens added per refill period, continuously |
 | `rateguard.token-bucket.refill-period` | `window` | Refill period |
-| `rateguard.protected-paths` | `/api/**` | Spring path patterns to limit |
+| `rateguard.protected-paths` | **required** (the service sets `/api/**`) | Spring path patterns to limit, starting with `/`. Startup fails without any ([how URLs are matched](STARTER.md#protected-paths)) |
 | `rateguard.excluded-paths` | `/actuator/**` | Never limited; wins over `protected-paths` |
+| `rateguard.filter-order` | `-2147483638` | Position of the filter. The default is before Spring Security ([details](STARTER.md#with-spring-security)) |
 | `rateguard.eviction-interval` | `30s` | How often idle in-memory client records are removed |
 | `rateguard.client-identification.mode` | `API_KEY` | `API_KEY` (authenticated) or `IP` (demos) |
 | `rateguard.client-identification.api-key-header` | `X-API-Key` | Header carrying the key |
-| `rateguard.client-identification.api-keys` | `${RATEGUARD_API_KEYS:}` | Comma-separated valid keys; `API_KEY` mode refuses to start without any |
+| `rateguard.client-identification.api-keys` | empty (the service uses `${RATEGUARD_API_KEYS:}`) | Comma-separated valid keys; `API_KEY` mode refuses to start without any |
 | `rateguard.redis.key-prefix` | `rateguard` | Namespace for all Redis keys |
 | `rateguard.redis.failure-mode` | `FAIL_CLOSED` | `FAIL_CLOSED` (503 while Redis is down), `FAIL_OPEN` (requests pass, unlimited) or `LOCAL_FALLBACK` (each instance limits on its own, [approximate](DISTRIBUTED.md#local-fallback)) |
 | `rateguard.redis.circuit-breaker.enabled` | `true` | `false`: every request tries Redis, even during an outage |
@@ -80,10 +82,11 @@ succeeds.
 | `rateguard.redis.local-fallback.instances` | `1` | Number of app instances. Each enforces this fraction of the quota. **Left at 1, N instances allow up to N times the limit during an outage.** Compose sets 2 |
 | `rateguard.redis.local-fallback.max-clients` | `10000` | Most clients one instance limits locally; further ones get 503. Must be at least the number of API keys |
 | `rateguard.redis.unavailable-retry-after` | `5s` | `Retry-After` sent with the 503 |
+| `rateguard.redis.command-timeout` / `connect-timeout` | `500ms` / `500ms` | Upper bound on how long a request waits for Redis before the failure mode applies. The service takes them from `spring.data.redis.timeout` / `connect-timeout` |
 | `rateguard.redis.time-source` | `REDIS_SERVER` | `REDIS_SERVER` (Redis `TIME`, the same clock for all instances) or `APPLICATION` (tests) |
 | `rateguard.instance-id` | empty | If set, echoed as `X-RateGuard-Instance` (demo only) |
 | `spring.data.redis.host` / `port` | `${REDIS_HOST:localhost}` / `${REDIS_PORT:6379}` | Redis location |
-| `spring.data.redis.timeout` / `connect-timeout` | `500ms` / `500ms` | Upper bound on how long a request waits for Redis before the failure mode applies |
+| `spring.data.redis.timeout` / `connect-timeout` | `500ms` / `500ms` | In the service: RateGuard's timeouts, see above. In your own application: only your connection's, not RateGuard's |
 
 Behind a reverse proxy in `IP` mode, set
 `server.forward-headers-strategy=native` so the container takes the client
@@ -124,8 +127,8 @@ reusing it.
   human-chosen passwords.
 - **No TLS anywhere.** Not between clients and nginx, between nginx and the
   apps, or between the apps and Redis. The Compose network is internal, but
-  traffic inside it is plaintext. The custom Lettuce client options would
-  also need extra configuration for Redis TLS.
+  traffic inside it is plaintext. Redis over TLS works with Spring Boot's
+  `spring.data.redis.ssl.*` settings, but Compose doesn't use it.
 - **Redis has no authentication** in the Compose file. It's reachable only on
   the internal Docker network, which is fine for a demo but not for shared
   infrastructure. Set `requirepass` or ACLs, plus

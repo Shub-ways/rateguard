@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.portfolio.ratelimiter.service.config.ExpiredClientEvictor;
-import com.portfolio.ratelimiter.service.web.RateLimitFilter;
+import com.portfolio.ratelimiter.spring.ExpiredClientEvictor;
+import com.portfolio.ratelimiter.spring.RateLimitFilter;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;

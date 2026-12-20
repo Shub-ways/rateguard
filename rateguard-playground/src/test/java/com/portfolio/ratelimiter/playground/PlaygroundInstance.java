@@ -30,6 +30,9 @@ final class PlaygroundInstance implements AutoCloseable {
     /** The service's Redis library is on the test classpath only; the packaged playground has no such check. */
     static final String NO_REDIS_HEALTH = "--management.health.redis.enabled=false";
 
+    /** So is RateGuard's starter, which would otherwise ask for paths to protect in the playground itself. */
+    static final String NO_RATEGUARD = "--rateguard.enabled=false";
+
     final int port;
     private final ConfigurableApplicationContext context;
 
@@ -42,7 +45,7 @@ final class PlaygroundInstance implements AutoCloseable {
             String[] nameAndValue = property.split("=", 2);
             properties.put(nameAndValue[0], nameAndValue[1]);
         }
-        List<String> args = new ArrayList<>(List.of(NO_REDIS_HEALTH));
+        List<String> args = new ArrayList<>(List.of(NO_REDIS_HEALTH, NO_RATEGUARD));
         properties.forEach((name, value) -> args.add("--" + name + "=" + value));
         context = new SpringApplicationBuilder(PlaygroundApplication.class).run(args.toArray(String[]::new));
         port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));

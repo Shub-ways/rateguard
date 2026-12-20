@@ -1,4 +1,4 @@
-package com.portfolio.ratelimiter.service.config;
+package com.portfolio.ratelimiter.spring;
 
 import com.portfolio.ratelimiter.core.InMemoryRateLimiter;
 import java.util.Optional;

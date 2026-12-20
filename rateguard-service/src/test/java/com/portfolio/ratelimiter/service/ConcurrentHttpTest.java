@@ -2,7 +2,7 @@ package com.portfolio.ratelimiter.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.portfolio.ratelimiter.service.web.RateLimitFilter;
+import com.portfolio.ratelimiter.spring.RateLimitFilter;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
