@@ -39,13 +39,17 @@ import org.springframework.web.util.pattern.PathPatternParser;
  *   <li>Backend unavailable ({@link RateLimiterUnavailableException}):
  *       FAIL_OPEN lets the request through without rate-limit headers;
  *       FAIL_CLOSED answers {@code 503} with {@code Retry-After} and error
- *       {@code rate_limiter_unavailable}, never a misleading 429.</li>
+ *       {@code rate_limiter_unavailable}, never a misleading 429;
+ *       LOCAL_FALLBACK asks an in-memory limiter instead. Its answers look like
+ *       normal ones, but describe this instance's local quota and are marked with
+ *       {@code X-RateGuard-Enforcement: local}. If it can't decide either
+ *       (too many clients), the answer is the 503 of FAIL_CLOSED.</li>
  * </ul>
  *
  * <p>Metrics are tagged only with low-cardinality values (algorithm, outcome);
  * client identifiers never appear in metric tags or log messages. Backend
- * outages are logged once per transition (WARN when lost, INFO when back),
- * not once per request.
+ * outages are logged once (WARN when lost, INFO when back), not once per request,
+ * and at most every 10 s if the backend keeps failing and answering in turn.
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
@@ -53,13 +57,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
     public static final String REMAINING_HEADER = "X-RateLimit-Remaining";
     public static final String RETRY_AFTER_HEADER = "Retry-After";
     public static final String INSTANCE_HEADER = "X-RateGuard-Instance";
+    public static final String ENFORCEMENT_HEADER = "X-RateGuard-Enforcement";
     public static final String METRIC_REQUESTS = "rateguard.requests";
     public static final String METRIC_DECISION = "rateguard.decision";
     public static final String METRIC_BACKEND_AVAILABLE = "rateguard.backend.available";
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
+    private static final long MIN_NANOS_BETWEEN_OUTAGE_LOGS = Duration.ofSeconds(10).toNanos();
+
     private final RateLimiter limiter;
+    /** Null unless the failure mode is LOCAL_FALLBACK. */
+    private final RateLimiter localFallback;
     private final ClientIdentifier identifier;
     private final List<PathPattern> protectedPaths;
     private final List<PathPattern> excludedPaths;
@@ -71,21 +80,30 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final Counter unauthenticatedCounter;
     private final Counter failOpenCounter;
     private final Counter failClosedCounter;
+    private final Counter localAllowedCounter;
+    private final Counter localRejectedCounter;
     private final Timer decisionTimer;
     private final AtomicBoolean backendDown = new AtomicBoolean(false);
+    private final AtomicBoolean outageLogged = new AtomicBoolean(false);
+    private volatile long lastOutageLogNanos = System.nanoTime() - MIN_NANOS_BETWEEN_OUTAGE_LOGS;
 
     public RateLimitFilter(RateLimiter limiter, ClientIdentifier identifier,
                            List<String> protectedPaths, List<String> excludedPaths,
                            String algorithmName, MeterRegistry meterRegistry) {
         this(limiter, identifier, protectedPaths, excludedPaths, algorithmName, meterRegistry,
-                FailureMode.FAIL_CLOSED, Duration.ofSeconds(5), "");
+                FailureMode.FAIL_CLOSED, Duration.ofSeconds(5), "", null);
     }
 
     public RateLimitFilter(RateLimiter limiter, ClientIdentifier identifier,
                            List<String> protectedPaths, List<String> excludedPaths,
                            String algorithmName, MeterRegistry meterRegistry,
-                           FailureMode failureMode, Duration unavailableRetryAfter, String instanceId) {
+                           FailureMode failureMode, Duration unavailableRetryAfter, String instanceId,
+                           RateLimiter localFallback) {
+        if (failureMode == FailureMode.LOCAL_FALLBACK && localFallback == null) {
+            throw new IllegalArgumentException("LOCAL_FALLBACK needs a local limiter");
+        }
         this.limiter = limiter;
+        this.localFallback = localFallback;
         this.identifier = identifier;
         this.protectedPaths = parse(protectedPaths);
         this.excludedPaths = parse(excludedPaths);
@@ -97,6 +115,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.unauthenticatedCounter = outcomeCounter(meterRegistry, algorithmName, "unauthenticated");
         this.failOpenCounter = outcomeCounter(meterRegistry, algorithmName, "fail_open");
         this.failClosedCounter = outcomeCounter(meterRegistry, algorithmName, "fail_closed");
+        this.localAllowedCounter = outcomeCounter(meterRegistry, algorithmName, "local_allowed");
+        this.localRejectedCounter = outcomeCounter(meterRegistry, algorithmName, "local_rejected");
         this.decisionTimer = Timer.builder(METRIC_DECISION)
                 .description("Time spent in RateLimiter.tryAcquire")
                 .tag("algorithm", algorithmName)
@@ -135,27 +155,50 @@ public class RateLimitFilter extends OncePerRequestFilter {
             result = decisionTimer.record(() -> limiter.tryAcquire(clientId));
         } catch (RateLimiterUnavailableException e) {
             onBackendUnavailable(e);
-            if (failureMode == FailureMode.FAIL_OPEN) {
-                failOpenCounter.increment();
-                chain.doFilter(request, response);
-            } else {
-                failClosedCounter.increment();
-                response.setHeader(RETRY_AFTER_HEADER, Long.toString(unavailableRetryAfterSeconds));
-                writeError(response, HttpStatus.SERVICE_UNAVAILABLE, "rate_limiter_unavailable",
-                        "Rate limiting is temporarily unavailable. Retry later.", unavailableRetryAfterSeconds);
+            switch (failureMode) {
+                case FAIL_OPEN -> {
+                    failOpenCounter.increment();
+                    chain.doFilter(request, response);
+                }
+                case FAIL_CLOSED -> refuseUnavailable(response);
+                case LOCAL_FALLBACK -> decideLocally(clientId, request, response, chain);
             }
             return;
         }
         onBackendAvailable();
+        apply(result, allowedCounter, rejectedCounter, request, response, chain);
+    }
 
+    private void decideLocally(String clientId, HttpServletRequest request, HttpServletResponse response,
+                               FilterChain chain) throws ServletException, IOException {
+        RateLimitResult result;
+        try {
+            result = localFallback.tryAcquire(clientId);
+        } catch (RateLimiterUnavailableException tooManyClients) {
+            refuseUnavailable(response);
+            return;
+        }
+        response.setHeader(ENFORCEMENT_HEADER, "local");
+        apply(result, localAllowedCounter, localRejectedCounter, request, response, chain);
+    }
+
+    private void refuseUnavailable(HttpServletResponse response) throws IOException {
+        failClosedCounter.increment();
+        response.setHeader(RETRY_AFTER_HEADER, Long.toString(unavailableRetryAfterSeconds));
+        writeError(response, HttpStatus.SERVICE_UNAVAILABLE, "rate_limiter_unavailable",
+                "Rate limiting is temporarily unavailable. Retry later.", unavailableRetryAfterSeconds);
+    }
+
+    private static void apply(RateLimitResult result, Counter allowed, Counter rejected, HttpServletRequest request,
+                              HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         response.setHeader(LIMIT_HEADER, Long.toString(result.limit()));
         response.setHeader(REMAINING_HEADER, Long.toString(result.remaining()));
         if (result.allowed()) {
-            allowedCounter.increment();
+            allowed.increment();
             chain.doFilter(request, response);
             return;
         }
-        rejectedCounter.increment();
+        rejected.increment();
         long retryAfterSeconds = result.retryAfterSeconds();
         response.setHeader(RETRY_AFTER_HEADER, Long.toString(retryAfterSeconds));
         writeError(response, HttpStatus.TOO_MANY_REQUESTS, "rate_limit_exceeded",
@@ -164,13 +207,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private void onBackendUnavailable(RateLimiterUnavailableException e) {
-        if (backendDown.compareAndSet(false, true)) {
+        backendDown.set(true);
+        if (!outageLogged.get() && System.nanoTime() - lastOutageLogNanos >= MIN_NANOS_BETWEEN_OUTAGE_LOGS
+                && outageLogged.compareAndSet(false, true)) {
+            lastOutageLogNanos = System.nanoTime();
             log.warn("Rate-limit backend unavailable, applying {}: {}", failureMode, rootCause(e));
         }
     }
 
     private void onBackendAvailable() {
-        if (backendDown.get() && backendDown.compareAndSet(true, false)) {
+        if (backendDown.get()) {
+            backendDown.set(false);
+        }
+        if (outageLogged.get() && outageLogged.compareAndSet(true, false)) {
             log.info("Rate-limit backend available again; normal enforcement resumed");
         }
     }

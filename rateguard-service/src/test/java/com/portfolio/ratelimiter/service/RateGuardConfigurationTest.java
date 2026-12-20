@@ -18,9 +18,13 @@ import com.portfolio.ratelimiter.service.config.RateGuardConfiguration;
 import com.portfolio.ratelimiter.service.identity.ApiKeyClientIdentifier;
 import com.portfolio.ratelimiter.service.identity.ClientIdentifier;
 import com.portfolio.ratelimiter.service.identity.IpClientIdentifier;
+import io.lettuce.core.resource.ClientResources;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.boot.data.redis.autoconfigure.ClientResourcesBuilderCustomizer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
@@ -174,6 +178,22 @@ class RateGuardConfigurationTest {
         runner.withPropertyValues("rateguard.client-identification.mode=IP",
                         "rateguard.redis.unavailable-retry-after=0s")
                 .run(ctx -> assertThat(ctx).hasFailed());
+    }
+
+    @Test
+    void lostRedisConnectionsAreRetriedAtLeastOncePerSecond() {
+        runner.withPropertyValues("rateguard.client-identification.mode=IP").run(ctx -> {
+            ClientResources.Builder builder = ClientResources.builder();
+            ctx.getBean(ClientResourcesBuilderCustomizer.class).customize(builder);
+            ClientResources resources = builder.build();
+            try {
+                for (int attempt = 1; attempt <= 100; attempt++) {
+                    assertThat(resources.reconnectDelay().createDelay(attempt)).isLessThanOrEqualTo(Duration.ofSeconds(1));
+                }
+            } finally {
+                resources.shutdown(0, 0, TimeUnit.SECONDS);
+            }
+        });
     }
 
     @Test

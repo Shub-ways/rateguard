@@ -7,7 +7,7 @@ pull requests are welcome.
 
 - JDK 25, Maven 3.9+, and Docker. The Testcontainers suites need Docker;
   without it they skip themselves.
-- `mvn clean test` should report 227 tests (152 RateGuard, 75
+- `mvn clean test` should report 273 tests (198 RateGuard, 75
   playground), 0 failures, 0 skipped.
 
 ## Pull requests
