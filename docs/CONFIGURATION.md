@@ -59,8 +59,8 @@ succeeds.
 | --- | --- | --- |
 | `rateguard.enabled` | `true` | Master switch for the filter |
 | `rateguard.backend` | `IN_MEMORY` | `IN_MEMORY` (per instance) or `REDIS` (shared by all instances) |
-| `rateguard.algorithm` | `FIXED_WINDOW` | `FIXED_WINDOW`, `SLIDING_WINDOW_LOG`, `SLIDING_WINDOW_COUNTER`, `TOKEN_BUCKET` (Redis: first and last only) |
-| `rateguard.limit` | `5` | Requests per window |
+| `rateguard.algorithm` | `FIXED_WINDOW` | `FIXED_WINDOW`, `SLIDING_WINDOW_LOG`, `SLIDING_WINDOW_COUNTER`, `TOKEN_BUCKET` (Redis: all except `SLIDING_WINDOW_COUNTER`) |
+| `rateguard.limit` | `5` | Requests per window. At most 10,000 for `SLIDING_WINDOW_LOG` on `REDIS` ([why](DISTRIBUTED.md#maximum-limit)) |
 | `rateguard.window` | `60s` | Window length (`500ms`, `10s`, `1m`, ...) |
 | `rateguard.token-bucket.capacity` | `limit` | Max burst (token bucket only) |
 | `rateguard.token-bucket.refill-tokens` | `limit` | Tokens added per refill period, continuously |

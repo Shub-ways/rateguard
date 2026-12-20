@@ -172,3 +172,51 @@ correctness checks, **not benchmarks**; no performance was measured.
 | Full Compose stack with the real nginx: 22 of 22 checks passed, including Redis, app and nginx outages | Measured | `scripts/verify-playground.ps1 -Faults` |
 | The stack without the profile still works: 12 requests, 5 accepted, `app-a=6, app-b=6` | Measured | `scripts/verify-shared-quota.ps1` |
 | Page states (loading, countdown, 503, manual retry, timeout, server gone) and no console or CSP errors | Measured (manual, headless Edge) | not automated in CI |
+
+## Redis sliding-window log (2026-12-20)
+
+Environment: the same laptop, Docker Desktop 29.9.3, `redis:7.4.2-alpine`.
+Correctness, key size and worst-case trim time only; **request throughput and
+latency were not measured**.
+
+| Fact | Type | Source |
+| --- | --- | --- |
+| Full suite: **227 run, 0 failures, 0 skipped** (68 core + 33 redis + 51 service + 75 playground), 25 of them new | Verified | `mvn clean test`, RateGuard and playground modules run separately |
+| Identical decisions to the in-memory log on 3,000 random requests; a separate check of the rolling-window definition on 2,000 | Verified | `RedisSlidingWindowLogRateLimiterTest` |
+| 1,000 concurrent calls **in one millisecond**, limit 100: exactly 100 accepted, every slot distinct, 100 members stored | Verified | same class |
+| 2 instances, 1 Redis: 1,000 concurrent HTTP requests, quota 100: exactly 100 accepted | Verified | `RedisMultiInstanceTest.slidingWindowLog1000ConcurrentRequestsAcrossTwoInstancesAcceptExactly100` |
+| Entries stay unique while the clock jumps both ways (3,000 requests against a model) and with 8 limiter instances whose clocks are up to 7 s apart (1,000 concurrent: exactly 100 accepted, 100 stored) | Verified | `RedisSlidingWindowLogRateLimiterTest`, application clock; the Redis server clock itself was not moved |
+| A limit above 10,000 stops startup for this algorithm on Redis only | Verified | `RateGuardConfigurationTest`, `RedisSlidingWindowLogRateLimiterTest.limitIsCappedForThisAlgorithmOnly` |
+| The tests catch the bugs they target: colliding members, cutoff off by 1 ms, no clock-step guard, rejections extending the TTL. Each fails at least one test | Verified (mutation check) | manual mutation run, 2026-12-20 |
+| Compose stack (nginx, 2 apps), limit 5 per 60 s: 5 accepted just before a fixed-window boundary, then **10 of 10 rejected** just after it | Measured | manual run, Redis clock |
+| 22 of 22 playground checks pass with this algorithm, including outages | Measured | `scripts/verify-playground.ps1 -Faults` |
+
+Key size with the limit used up (`MEMORY USAGE`, short test key):
+
+| Limit | Members | Bytes | Encoding |
+| ---: | ---: | ---: | --- |
+| 5 | 5 | 208 | listpack |
+| 100 | 100 | 3,120 | listpack |
+| 128 | 128 | 3,632 | listpack |
+| 129 | 129 | 14,896 | skiplist |
+| 1,000 | 1,000 | 102,112 | skiplist |
+| 10,000 | 10,000 | 1,133,600 | skiplist |
+
+Above 128 members (Redis's default `zset-max-listpack-entries`) Redis changes
+the encoding, and the key becomes about four times larger.
+
+Why the limit is capped at 10,000: time for **one** script call that trims a
+full log, read from Redis `SLOWLOG` in a separate container with no other load.
+Redis serves no other client during that time. This is a single-laptop
+measurement of the worst case, not a throughput benchmark.
+
+| Limit | Bytes (full key) | Trim-everything call, each run (µs) |
+| ---: | ---: | --- |
+| 100 | 3,120 | 109, 115, 101, 135, 170 |
+| 1,000 | 103,016 | 171, 166, 181, 221, 172 |
+| 10,000 | 1,136,408 | 2,133, 2,236, 1,158, 1,111, 1,076 |
+| 100,000 | 10,435,472 | 13,905, 15,402, 13,505, 13,209, 14,637 |
+| 1,000,000 | 102,222,024 | 381,535, 308,195 |
+
+Sizes differ slightly from the table above because the skiplist's layout is
+partly random.

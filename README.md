@@ -26,7 +26,7 @@ single atomic Lua script per request.
 | --- | --- | --- |
 | **Shared quota** | 1,000 concurrent requests from one client, quota 100: **exactly 100 accepted, 900 rejected** | 2 app instances behind nginx, shared Redis, 6 of 6 k6 trials, 0 errors ([evidence](docs/EVIDENCE.md)) |
 | **Performance fix** | Redis-path throughput **+113% to +117%**, p99 latency **−27%** (108 → 79 ms) | One scenario (1 instance + Redis, 50 virtual users), old and new builds alternated in the same session on a 15 W laptop ([case study](docs/CASE-STUDY.md)) |
-| **Tests** | **203 automated tests, 0 skipped** (128 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
+| **Tests** | **227 automated tests, 0 skipped** (152 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
 
 Every figure links to committed raw data and its method. Numbers come from
 one laptop (i5-1335U, app containers capped at 2 CPUs), so compare ratios,
@@ -68,7 +68,7 @@ flowchart LR
 | Algorithm | In memory | Redis | Burst behaviour |
 | --- | :---: | :---: | --- |
 | Fixed window | yes | yes | up to 2× limit at a window boundary |
-| Sliding-window log | yes | no | none (exact) |
+| Sliding-window log | yes | yes | none (exact) |
 | Sliding-window counter | yes | no | smoothed approximation |
 | Token bucket | yes | yes | up to capacity, then the refill rate |
 
@@ -106,7 +106,7 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 | Path | Contents |
 | --- | --- |
 | `rateguard-core` | Algorithms, `RateLimiter`, `RateLimitResult`. Plain Java, no dependencies |
-| `rateguard-redis` | Redis fixed window and token bucket (Lua). Spring Data Redis, no Spring Boot |
+| `rateguard-redis` | Redis fixed window, sliding-window log and token bucket (Lua). Spring Data Redis, no Spring Boot |
 | `rateguard-service` | Spring Boot 4.1 HTTP service: filter, client identification, failure policy, metrics |
 | `rateguard-playground` | Optional localhost-only web page that sends real requests to RateGuard |
 | `benchmarks/` | JMH and k6 harnesses, raw results and summarizer ([README](benchmarks/README.md)) |
@@ -116,7 +116,7 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 ## Tests
 
 ```powershell
-mvn clean test     # RateGuard: 68 core + 13 redis + 47 service = 128; playground: 75
+mvn clean test     # RateGuard: 68 core + 33 redis + 51 service = 152; playground: 75
 ```
 
 - **Core:** contract tests run against all 4 algorithms, including exact
@@ -155,7 +155,9 @@ This is a portfolio project:
 - **Untested setups:** a single Redis node only (no Cluster or replica
   failover tested), and no TLS.
 - **API keys** are a static list from an environment variable.
-- **Sliding-window algorithms** run in memory only.
+- **Sliding-window counter** runs in memory only. The Redis sliding-window log
+  stores one entry per accepted request, so its limit is capped at 10,000. Its
+  throughput hasn't been benchmarked.
 - **Benchmarks** come from a laptop.
 
 Security notes: [CONFIGURATION.md § Security considerations](docs/CONFIGURATION.md#security-considerations).

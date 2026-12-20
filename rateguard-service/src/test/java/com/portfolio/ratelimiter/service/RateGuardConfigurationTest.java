@@ -10,6 +10,7 @@ import com.portfolio.ratelimiter.core.SlidingWindowCounterRateLimiter;
 import com.portfolio.ratelimiter.core.SlidingWindowLogRateLimiter;
 import com.portfolio.ratelimiter.core.TokenBucketRateLimiter;
 import com.portfolio.ratelimiter.redis.RedisFixedWindowRateLimiter;
+import com.portfolio.ratelimiter.redis.RedisSlidingWindowLogRateLimiter;
 import com.portfolio.ratelimiter.redis.RedisTokenBucketRateLimiter;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -125,8 +126,35 @@ class RateGuardConfigurationTest {
                 .run(ctx -> assertThat(ctx.getBean(RateLimiter.class)).isInstanceOf(RedisTokenBucketRateLimiter.class));
     }
 
+    @Test
+    void redisBackendSelectsDistributedSlidingWindowLog() {
+        runner.withBean(StringRedisTemplate.class, () -> new StringRedisTemplate(new LettuceConnectionFactory()))
+                .withPropertyValues("rateguard.backend=REDIS", "rateguard.algorithm=SLIDING_WINDOW_LOG",
+                        "rateguard.client-identification.api-keys=k1")
+                .run(ctx -> assertThat(ctx.getBean(RateLimiter.class))
+                        .isInstanceOf(RedisSlidingWindowLogRateLimiter.class));
+    }
+
+    @Test
+    void oversizedRedisSlidingWindowLogFailsStartupWhileOtherAlgorithmsAcceptTheSameLimit() {
+        ApplicationContextRunner large = runner
+                .withBean(StringRedisTemplate.class, () -> new StringRedisTemplate(new LettuceConnectionFactory()))
+                .withPropertyValues("rateguard.limit=10001", "rateguard.client-identification.api-keys=k1");
+        large.withPropertyValues("rateguard.backend=REDIS", "rateguard.algorithm=SLIDING_WINDOW_LOG").run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(ctx.getStartupFailure()).rootCause()
+                    .hasMessageContaining("at most 10000, was 10001").hasMessageContaining("TOKEN_BUCKET");
+        });
+        for (String other : new String[] {"REDIS:FIXED_WINDOW", "REDIS:TOKEN_BUCKET", "IN_MEMORY:SLIDING_WINDOW_LOG"}) {
+            String[] backendAndAlgorithm = other.split(":");
+            large.withPropertyValues("rateguard.backend=" + backendAndAlgorithm[0],
+                            "rateguard.algorithm=" + backendAndAlgorithm[1])
+                    .run(ctx -> assertThat(ctx).as(other).hasNotFailed());
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
-    @EnumSource(value = Algorithm.class, names = {"SLIDING_WINDOW_LOG", "SLIDING_WINDOW_COUNTER"})
+    @EnumSource(value = Algorithm.class, names = "SLIDING_WINDOW_COUNTER")
     void redisBackendRefusesAlgorithmsItDoesNotImplement(Algorithm algorithm) {
         runner.withBean(StringRedisTemplate.class, () -> new StringRedisTemplate(new LettuceConnectionFactory()))
                 .withPropertyValues("rateguard.backend=REDIS", "rateguard.algorithm=" + algorithm.name(),

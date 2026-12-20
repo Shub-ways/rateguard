@@ -37,7 +37,7 @@ rateguard:
   # IN_MEMORY (per instance) | REDIS (shared by all instances)
   backend: IN_MEMORY
   # FIXED_WINDOW | SLIDING_WINDOW_LOG | SLIDING_WINDOW_COUNTER | TOKEN_BUCKET
-  # (REDIS backend supports FIXED_WINDOW and TOKEN_BUCKET)
+  # (REDIS backend supports all except SLIDING_WINDOW_COUNTER)
   algorithm: FIXED_WINDOW
   limit: 5
   window: 60s

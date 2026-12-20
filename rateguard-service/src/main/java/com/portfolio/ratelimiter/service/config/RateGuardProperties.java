@@ -59,7 +59,7 @@ public record RateGuardProperties(
     public enum Backend {
         /** Per-JVM state: fast, but N instances allow N x limit. */
         IN_MEMORY,
-        /** Shared state in Redis via atomic Lua scripts (FIXED_WINDOW and TOKEN_BUCKET). */
+        /** Shared state in Redis via atomic Lua scripts (all algorithms except SLIDING_WINDOW_COUNTER). */
         REDIS
     }
 
