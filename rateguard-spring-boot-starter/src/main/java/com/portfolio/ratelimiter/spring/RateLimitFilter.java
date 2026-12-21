@@ -4,7 +4,10 @@ import com.portfolio.ratelimiter.core.RateLimitResult;
 import com.portfolio.ratelimiter.core.RateLimiter;
 import com.portfolio.ratelimiter.core.RateLimiterUnavailableException;
 import com.portfolio.ratelimiter.spring.RateGuardProperties.FailureMode;
+import com.portfolio.ratelimiter.spring.RateGuardPolicies.Policy;
+import com.portfolio.ratelimiter.spring.RateGuardPolicies.Quota;
 import com.portfolio.ratelimiter.spring.identity.ClientIdentification;
+import com.portfolio.ratelimiter.spring.identity.ClientGroupResolver;
 import com.portfolio.ratelimiter.spring.identity.ClientIdentifier;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
@@ -18,19 +21,22 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.server.PathContainer;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.util.pattern.PathPattern;
-import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
- * Enforces the configured {@link RateLimiter} on protected paths.
+ * Enforces RateGuard's quotas on protected paths.
  *
  * <ul>
  *   <li>Unidentified client: {@code 401}, no quota consumed.</li>
@@ -48,12 +54,26 @@ import org.springframework.web.util.pattern.PathPatternParser;
  *       (too many clients), the answer is the 503 of FAIL_CLOSED.</li>
  * </ul>
  *
- * <p>Forwards, includes and asynchronous dispatches to a protected path are checked like requests for it,
- * so that an unprotected endpoint is no way around the limit; each request is counted at most once.
- * Register the filter for all dispatcher types, as Spring Boot does by default for this class.
+ * <h2>Policies</h2>
+ * A path is limited by the first named policy that matches it, else by the default policy if it is protected
+ * ({@link RateGuardPolicies}). Within the policy, the client's group ({@link ClientGroupResolver}) chooses the
+ * quota; a group without one of its own, or unknown, gets the default quota.
  *
- * <p>Metrics are tagged only with low-cardinality values (algorithm, outcome);
- * client identifiers never appear in metric tags or log messages. Backend
+ * <p>A request is charged at most once per policy, however often it is filtered or dispatched, and a refused
+ * one stays refused. Several policies are charged when one request reaches the paths of several:
+ * <ul>
+ *   <li>The URL as sent and as the servlet container resolved it select different policies (an unusual
+ *       spelling). Both are checked, in policy order, and the request goes on only if both allow it.</li>
+ *   <li>Forwards, includes and asynchronous dispatches lead to a path of another policy. That one is checked
+ *       too, so an endpoint with a generous quota is no way around a strict one; and an unprotected endpoint
+ *       is no way around any.</li>
+ * </ul>
+ * The checks of several policies are not atomic together: if a later one refuses, the quota that earlier ones
+ * granted stays used, for this client only. Register the filter for all dispatcher types, as Spring Boot does
+ * by default for this class.
+ *
+ * <p>Metrics are tagged only with low-cardinality values: algorithm and outcome, and with policies or groups
+ * configured also the policy and group, whose names come from the configuration; client identifiers never appear in metric tags or log messages. Backend
  * outages are logged once (WARN when lost, INFO when back), not once per request,
  * and at most every 10 s if the backend keeps failing and answering in turn.
  */
@@ -67,44 +87,53 @@ public class RateLimitFilter extends OncePerRequestFilter {
     public static final String METRIC_REQUESTS = "rateguard.requests";
     public static final String METRIC_DECISION = "rateguard.decision";
     public static final String METRIC_BACKEND_AVAILABLE = "rateguard.backend.available";
+    public static final String METRIC_UNKNOWN_GROUPS = "rateguard.groups.unknown";
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
     /**
-     * Request attribute with the decision: {@link #ALLOWED} or a {@link Refusal}. It is the same for every
-     * instance of this filter and stays until the request ends, so a request is counted once however often
-     * it is filtered or dispatched, and a refused one can't get through with a second dispatch.
+     * Request attribute with what has been decided about the request ({@link Charges}). It is the same for
+     * every instance of this filter and stays until the request ends, so a request is charged once per policy
+     * however often it is filtered or dispatched, and a refused one can't get through with a second dispatch.
      */
     private static final String DECISION = RateLimitFilter.class.getName() + ".DECISION";
-    private static final Object ALLOWED = "allowed";
     /** Request attribute with the path of the error page that the container chose, if any. */
     private static final String ERROR_PAGE = RateLimitFilter.class.getName() + ".ERROR_PAGE";
+    /** Makes the base class's "already filtered" attribute unique per dispatch, see getAlreadyFilteredAttributeName. */
+    private static final AtomicLong DISPATCHES = new AtomicLong();
+    /** Group tag of requests whose client wasn't identified, so it has no group. */
+    private static final String NO_GROUP = "none";
 
     private static final long MIN_NANOS_BETWEEN_OUTAGE_LOGS = Duration.ofSeconds(10).toNanos();
+    private static final long MIN_NANOS_BETWEEN_GROUP_WARNINGS = Duration.ofMinutes(1).toNanos();
 
-    /** For paths from the container: "%" and ";" left in them are ordinary characters. */
-    private static final PathContainer.Options ALREADY_DECODED = PathContainer.Options.create('/', false);
-
-    private final RateLimiter limiter;
-    /** Null unless the failure mode is LOCAL_FALLBACK. */
-    private final RateLimiter localFallback;
+    private final RateGuardPolicies policies;
     private final ClientIdentifier identifier;
-    private final List<PathPattern> protectedPaths;
-    private final List<PathPattern> excludedPaths;
+    private final ClientGroupResolver groupResolver;
     private final FailureMode failureMode;
     private final long unavailableRetryAfterSeconds;
     private final String instanceId;
-    private final Counter allowedCounter;
-    private final Counter rejectedCounter;
-    private final Counter unauthenticatedCounter;
-    private final Counter failOpenCounter;
-    private final Counter failClosedCounter;
-    private final Counter localAllowedCounter;
-    private final Counter localRejectedCounter;
-    private final Timer decisionTimer;
+    private final Map<Quota, Meters> meters = new IdentityHashMap<>();
+    private final Map<Policy, Counter> unauthenticatedCounters = new IdentityHashMap<>();
+    private final Map<Policy, Timer> decisionTimers = new IdentityHashMap<>();
+    private final Counter unknownGroupCounter;
     private final AtomicBoolean backendDown = new AtomicBoolean(false);
     private final AtomicBoolean outageLogged = new AtomicBoolean(false);
     private volatile long lastOutageLogNanos = System.nanoTime() - MIN_NANOS_BETWEEN_OUTAGE_LOGS;
+    private final AtomicLong lastGroupWarningNanos = new AtomicLong(System.nanoTime() - MIN_NANOS_BETWEEN_GROUP_WARNINGS);
+
+    /** The counters of one quota. */
+    private record Meters(Counter allowed, Counter rejected, Counter failOpen, Counter failClosed,
+                          Counter localAllowed, Counter localRejected) {
+    }
+
+    /** What has been decided about one request, across all its dispatches. */
+    private static final class Charges {
+        final Set<String> policies = new HashSet<>();
+        Refusal refusal;
+        String clientId;
+        String group;
+    }
 
     public RateLimitFilter(RateLimiter limiter, ClientIdentifier identifier,
                            List<String> protectedPaths, List<String> excludedPaths,
@@ -113,36 +142,62 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 FailureMode.FAIL_CLOSED, Duration.ofSeconds(5), "", null);
     }
 
+    /** One quota for every client on the protected paths. */
     public RateLimitFilter(RateLimiter limiter, ClientIdentifier identifier,
                            List<String> protectedPaths, List<String> excludedPaths,
                            String algorithmName, MeterRegistry meterRegistry,
                            FailureMode failureMode, Duration unavailableRetryAfter, String instanceId,
                            RateLimiter localFallback) {
-        if (failureMode == FailureMode.LOCAL_FALLBACK && localFallback == null) {
-            throw new IllegalArgumentException("LOCAL_FALLBACK needs a local limiter");
+        this(RateGuardPolicies.single(limiter, localFallback, protectedPaths, excludedPaths, algorithmName), identifier,
+                (request, clientId) -> null, meterRegistry, failureMode, unavailableRetryAfter, instanceId);
+    }
+
+    RateLimitFilter(RateGuardPolicies policies, ClientIdentifier identifier, ClientGroupResolver groupResolver,
+                    MeterRegistry meterRegistry, FailureMode failureMode, Duration unavailableRetryAfter,
+                    String instanceId) {
+        boolean tagged = policies.several();
+        for (Policy policy : policies.all()) {
+            for (Quota quota : policy.quotas()) {
+                if (failureMode == FailureMode.LOCAL_FALLBACK && quota.localFallback() == null) {
+                    throw new IllegalArgumentException("LOCAL_FALLBACK needs a local limiter");
+                }
+                meters.put(quota, new Meters(
+                        outcomeCounter(meterRegistry, quota, quota.group(), "allowed", tagged),
+                        outcomeCounter(meterRegistry, quota, quota.group(), "rejected", tagged),
+                        outcomeCounter(meterRegistry, quota, quota.group(), "fail_open", tagged),
+                        outcomeCounter(meterRegistry, quota, quota.group(), "fail_closed", tagged),
+                        outcomeCounter(meterRegistry, quota, quota.group(), "local_allowed", tagged),
+                        outcomeCounter(meterRegistry, quota, quota.group(), "local_rejected", tagged)));
+            }
+            unauthenticatedCounters.put(policy,
+                    outcomeCounter(meterRegistry, policy.defaultQuota(), NO_GROUP, "unauthenticated", tagged));
+            Timer.Builder timer = Timer.builder(METRIC_DECISION)
+                    .description("Time spent in RateLimiter.tryAcquire")
+                    .tag("algorithm", policy.algorithm());
+            decisionTimers.put(policy, (tagged ? timer.tag("policy", policy.name()) : timer).register(meterRegistry));
         }
-        this.limiter = limiter;
-        this.localFallback = localFallback;
+        this.policies = policies;
         this.identifier = identifier;
-        this.protectedPaths = parse(protectedPaths);
-        this.excludedPaths = parse(excludedPaths);
+        this.groupResolver = groupResolver;
         this.failureMode = failureMode;
         this.unavailableRetryAfterSeconds = Math.max(1, unavailableRetryAfter.toSeconds());
         this.instanceId = instanceId == null ? "" : instanceId;
-        this.allowedCounter = outcomeCounter(meterRegistry, algorithmName, "allowed");
-        this.rejectedCounter = outcomeCounter(meterRegistry, algorithmName, "rejected");
-        this.unauthenticatedCounter = outcomeCounter(meterRegistry, algorithmName, "unauthenticated");
-        this.failOpenCounter = outcomeCounter(meterRegistry, algorithmName, "fail_open");
-        this.failClosedCounter = outcomeCounter(meterRegistry, algorithmName, "fail_closed");
-        this.localAllowedCounter = outcomeCounter(meterRegistry, algorithmName, "local_allowed");
-        this.localRejectedCounter = outcomeCounter(meterRegistry, algorithmName, "local_rejected");
-        this.decisionTimer = Timer.builder(METRIC_DECISION)
-                .description("Time spent in RateLimiter.tryAcquire")
-                .tag("algorithm", algorithmName)
+        this.unknownGroupCounter = Counter.builder(METRIC_UNKNOWN_GROUPS)
+                .description("Requests whose ClientGroupResolver named a group without any quota; they got the default quota")
                 .register(meterRegistry);
         Gauge.builder(METRIC_BACKEND_AVAILABLE, backendDown, down -> down.get() ? 0 : 1)
                 .description("1 if the last rate-limit decision reached the backend, 0 otherwise")
                 .register(meterRegistry);
+    }
+
+    /**
+     * The base class lets a nested dispatch, e.g. a forward, pass unfiltered once the request has been through
+     * this filter. With several policies, that forward may lead to a path of a stricter one; so every dispatch
+     * is filtered, and the {@link Charges} make sure that nothing is charged twice.
+     */
+    @Override
+    protected String getAlreadyFilteredAttributeName() {
+        return DECISION + ".dispatch." + DISPATCHES.incrementAndGet();
     }
 
     /** An asynchronous dispatch can lead to another path than the request did. */
@@ -160,18 +215,23 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return false;
     }
 
-    /**
-     * A request is limited if either reading of its URL is: the one as sent, which Spring MVC maps to
-     * controllers, or the one the servlet container resolved ({@code //api}, {@code /x/../api} and
-     * {@code /;a/api} all become {@code /api}), which it maps to servlets. Checking only one of them
-     * would let the other reach a protected endpoint without being counted.
-     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        DispatcherType dispatch = request.getDispatcherType();
-        if (dispatch == DispatcherType.ERROR && isErrorPage(request)) {
+        if (request.getDispatcherType() == DispatcherType.ERROR && isErrorPage(request)) {
             return true;
         }
+        return applicablePolicies(request).isEmpty();
+    }
+
+    /**
+     * The policies that limit this dispatch, in policy order. A request is limited if either reading of its URL
+     * is: the one as sent, which Spring MVC maps to controllers, or the one the servlet container resolved
+     * ({@code //api}, {@code /x/../api} and {@code /;a/api} all become {@code /api}), which it maps to servlets.
+     * Checking only one of them would let the other reach a protected endpoint without being counted; and if
+     * they select different policies, both apply, so that no spelling can choose the more generous one.
+     */
+    private List<Policy> applicablePolicies(HttpServletRequest request) {
+        DispatcherType dispatch = request.getDispatcherType();
         String uri = request.getRequestURI();
         String servletPath = request.getServletPath();
         String pathInfo = request.getPathInfo();
@@ -182,12 +242,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
         String resolved = (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
         if (dispatch != DispatcherType.REQUEST && resolved.startsWith("/WEB-INF/")) {
-            return true; // a view (JSP) of an endpoint that was already checked; clients can't ask for it
+            return List.of(); // a view (JSP) of an endpoint that was already checked; clients can't ask for it
         }
         String contextPath = request.getContextPath();
         String sent = uri.startsWith(contextPath) ? uri.substring(contextPath.length()) : uri;
-        return !isLimited(PathContainer.parsePath(sent))
-                && !isLimited(PathContainer.parsePath(resolved, ALREADY_DECODED));
+        return policies.applicable(sent, resolved);
     }
 
     /**
@@ -204,94 +263,130 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return errorPage.equals(request.getRequestURI());
     }
 
-    private boolean isLimited(PathContainer path) {
-        return protectedPaths.stream().anyMatch(p -> p.matches(path))
-                && excludedPaths.stream().noneMatch(p -> p.matches(path));
-    }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        Object decision = request.getAttribute(DECISION);
-        if (decision instanceof Refusal refusal) {
-            refusal.send(request, response);
+        Charges existing = (Charges) request.getAttribute(DECISION);
+        Charges charges = existing != null ? existing : new Charges();
+        if (existing == null) {
+            request.setAttribute(DECISION, charges);
+        }
+        if (charges.refusal != null) {
+            charges.refusal.send(request, response);
             return;
         }
-        if (decision != null) {
+        List<Policy> due = new ArrayList<>(applicablePolicies(request));
+        due.removeIf(policy -> charges.policies.contains(policy.name()));
+        if (due.isEmpty()) {
             chain.doFilter(request, response);
             return;
         }
         if (!instanceId.isEmpty()) {
             response.setHeader(INSTANCE_HEADER, instanceId);
         }
-        ClientIdentification identification = identifier.identify(request);
-        if (identification instanceof ClientIdentification.Unidentified(String error, String message)) {
-            unauthenticatedCounter.increment();
-            log.debug("Refused unidentified request: {}", error);
-            refuse(request, response, new Refusal(HttpStatus.UNAUTHORIZED, error, message, null, null));
-            return;
-        }
-        String clientId = ((ClientIdentification.Identified) identification).clientId();
-
-        RateLimitResult result;
-        try {
-            result = decisionTimer.record(() -> limiter.tryAcquire(clientId));
-        } catch (RateLimiterUnavailableException e) {
-            onBackendUnavailable(e);
-            switch (failureMode) {
-                case FAIL_OPEN -> {
-                    failOpenCounter.increment();
-                    request.setAttribute(DECISION, ALLOWED);
-                    chain.doFilter(request, response);
-                }
-                case FAIL_CLOSED -> refuseUnavailable(request, response);
-                case LOCAL_FALLBACK -> decideLocally(clientId, request, response, chain);
+        if (charges.clientId == null) {
+            ClientIdentification identification = identifier.identify(request);
+            if (identification instanceof ClientIdentification.Unidentified(String error, String message)) {
+                unauthenticatedCounters.get(due.getFirst()).increment();
+                log.debug("Refused unidentified request: {}", error);
+                refuse(request, response, charges, new Refusal(HttpStatus.UNAUTHORIZED, error, message, null, null));
+                return;
             }
-            return;
+            charges.clientId = ((ClientIdentification.Identified) identification).clientId();
+            charges.group = groupOf(request, charges.clientId);
         }
-        onBackendAvailable();
-        apply(result, allowedCounter, rejectedCounter, request, response, chain);
+
+        RateLimitResult shown = null;
+        for (Policy policy : due) {
+            Quota quota = policy.quota(charges.group);
+            Meters counters = meters.get(quota);
+            String clientId = charges.clientId;
+            RateLimitResult result;
+            boolean local = false;
+            try {
+                result = decisionTimers.get(policy).record(() -> quota.limiter().tryAcquire(clientId));
+                onBackendAvailable();
+            } catch (RateLimiterUnavailableException e) {
+                onBackendUnavailable(e);
+                if (failureMode == FailureMode.FAIL_OPEN) {
+                    counters.failOpen().increment();
+                    charges.policies.add(policy.name());
+                    continue;
+                }
+                if (failureMode == FailureMode.FAIL_CLOSED) {
+                    refuseUnavailable(request, response, charges, counters);
+                    return;
+                }
+                try {
+                    result = quota.localFallback().tryAcquire(clientId);
+                } catch (RateLimiterUnavailableException tooManyClients) {
+                    refuseUnavailable(request, response, charges, counters);
+                    return;
+                }
+                local = true;
+                response.setHeader(ENFORCEMENT_HEADER, "local");
+            }
+            if (!result.allowed()) {
+                (local ? counters.localRejected() : counters.rejected()).increment();
+                refuse(request, response, charges, new Refusal(HttpStatus.TOO_MANY_REQUESTS, "rate_limit_exceeded",
+                        "Too many requests. Retry after the number of seconds in the Retry-After header.",
+                        result.retryAfterSeconds(), result));
+                return;
+            }
+            (local ? counters.localAllowed() : counters.allowed()).increment();
+            charges.policies.add(policy.name());
+            if (shown == null || result.remaining() < shown.remaining()) {
+                shown = result; // with several policies, the one that runs out first
+            }
+        }
+        if (shown != null) {
+            response.setHeader(LIMIT_HEADER, Long.toString(shown.limit()));
+            response.setHeader(REMAINING_HEADER, Long.toString(shown.remaining()));
+        }
+        chain.doFilter(request, response);
     }
 
-    private void decideLocally(String clientId, HttpServletRequest request, HttpServletResponse response,
-                               FilterChain chain) throws ServletException, IOException {
-        RateLimitResult result;
-        try {
-            result = localFallback.tryAcquire(clientId);
-        } catch (RateLimiterUnavailableException tooManyClients) {
-            refuseUnavailable(request, response);
-            return;
+    /** The client's group if a quota names it; else the group default, and unknown names are reported. */
+    private String groupOf(HttpServletRequest request, String clientId) {
+        String group = groupResolver.group(request, clientId);
+        if (group == null || group.equals(ClientGroupResolver.DEFAULT_GROUP)) {
+            return ClientGroupResolver.DEFAULT_GROUP;
         }
-        response.setHeader(ENFORCEMENT_HEADER, "local");
-        apply(result, localAllowedCounter, localRejectedCounter, request, response, chain);
+        if (policies.knows(group)) {
+            return group;
+        }
+        unknownGroupCounter.increment();
+        long last = lastGroupWarningNanos.get();
+        long now = System.nanoTime();
+        if (now - last >= MIN_NANOS_BETWEEN_GROUP_WARNINGS && lastGroupWarningNanos.compareAndSet(last, now)) {
+            // Not the name: a faulty resolver might pass on something the client sent.
+            log.warn("The ClientGroupResolver named a group that no quota is configured for; the default quota"
+                    + " applies. See the metric {}", METRIC_UNKNOWN_GROUPS);
+        }
+        return ClientGroupResolver.DEFAULT_GROUP;
     }
 
-    private void refuseUnavailable(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        failClosedCounter.increment();
-        refuse(request, response, new Refusal(HttpStatus.SERVICE_UNAVAILABLE, "rate_limiter_unavailable",
+    private void refuseUnavailable(HttpServletRequest request, HttpServletResponse response, Charges charges,
+                                   Meters counters) throws IOException {
+        counters.failClosed().increment();
+        refuse(request, response, charges, new Refusal(HttpStatus.SERVICE_UNAVAILABLE, "rate_limiter_unavailable",
                 "Rate limiting is temporarily unavailable. Retry later.", unavailableRetryAfterSeconds, null));
     }
 
-    private static void apply(RateLimitResult result, Counter allowed, Counter rejected, HttpServletRequest request,
-                              HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        if (result.allowed()) {
-            response.setHeader(LIMIT_HEADER, Long.toString(result.limit()));
-            response.setHeader(REMAINING_HEADER, Long.toString(result.remaining()));
-            allowed.increment();
-            request.setAttribute(DECISION, ALLOWED);
-            chain.doFilter(request, response);
-            return;
-        }
-        rejected.increment();
-        refuse(request, response, new Refusal(HttpStatus.TOO_MANY_REQUESTS, "rate_limit_exceeded",
-                "Too many requests. Retry after the number of seconds in the Retry-After header.",
-                result.retryAfterSeconds(), result));
+    private static void refuse(HttpServletRequest request, HttpServletResponse response, Charges charges,
+                               Refusal refusal) throws IOException {
+        charges.refusal = refusal;
+        refusal.send(request, response);
     }
 
-    private static void refuse(HttpServletRequest request, HttpServletResponse response, Refusal refusal)
-            throws IOException {
-        request.setAttribute(DECISION, refusal);
-        refusal.send(request, response);
+    /** With {@code tagged}, also by policy and group; otherwise the meters are those of RateGuard before policies. */
+    private static Counter outcomeCounter(MeterRegistry registry, Quota quota, String group, String outcome,
+                                          boolean tagged) {
+        Counter.Builder counter = Counter.builder(METRIC_REQUESTS)
+                .description("Rate-limit decisions on protected endpoints")
+                .tag("algorithm", quota.algorithm())
+                .tag("outcome", outcome);
+        return (tagged ? counter.tag("policy", quota.policy()).tag("group", group) : counter).register(registry);
     }
 
     private void onBackendUnavailable(RateLimiterUnavailableException e) {
@@ -357,18 +452,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
             }
         }
         return quoted.append('"').toString();
-    }
-
-    private static Counter outcomeCounter(MeterRegistry registry, String algorithm, String outcome) {
-        return Counter.builder(METRIC_REQUESTS)
-                .description("Rate-limit decisions on protected endpoints")
-                .tag("algorithm", algorithm)
-                .tag("outcome", outcome)
-                .register(registry);
-    }
-
-    private static List<PathPattern> parse(List<String> patterns) {
-        PathPatternParser parser = PathPatternParser.defaultInstance;
-        return patterns.stream().map(parser::parse).toList();
     }
 }

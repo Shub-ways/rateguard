@@ -1,0 +1,1528 @@
+﻿java.exe : WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+At line:1 char:873
++ ...  in 2..4) { & "$env:JAVA_HOME\bin\java" -jar benchmarks\jmh\target\be ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: A term...has been called:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils 
+(file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable
+# Parameters: (policies = 0, target = FIRST)
+
+# Run progress: 0.00% complete, ETA 00:06:24
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 904.777 ns/op
+# Warmup Iteration   2: 427.958 ns/op
+# Warmup Iteration   3: 424.718 ns/op
+Iteration   1: 424.809 ns/op
+                 gc.alloc.rate:      1149.067 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            22.000 ms
+
+Iteration   2: 443.831 ns/op
+                 gc.alloc.rate:      1099.847 MB/sec
+                 gc.alloc.rate.norm: 512.002 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   3: 394.730 ns/op
+                 gc.alloc.rate:      1236.729 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   4: 342.577 ns/op
+                 gc.alloc.rate:      1424.884 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   5: 353.873 ns/op
+                 gc.alloc.rate:      1379.377 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            9.000 ms
+
+
+# Run progress: 4.17% complete, ETA 00:07:05
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 459.431 ns/op
+# Warmup Iteration   2: 356.428 ns/op
+# Warmup Iteration   3: 365.540 ns/op
+Iteration   1: 344.192 ns/op
+                 gc.alloc.rate:      1418.053 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   2: 350.381 ns/op
+                 gc.alloc.rate:      1393.224 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   3: 342.784 ns/op
+                 gc.alloc.rate:      1423.889 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   4: 336.307 ns/op
+                 gc.alloc.rate:      1451.435 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   5: 364.561 ns/op
+                 gc.alloc.rate:      1339.027 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable":
+  369.805 ±(99.9%) 57.536 ns/op [Average]
+  (min, avg, max) = (336.307, 369.805, 443.831), stdev = 38.056
+  CI (99.9%): [312.269, 427.340] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate":
+  1331.553 ±(99.9%) 189.380 MB/sec [Average]
+  (min, avg, max) = (1099.847, 1331.553, 1451.435), stdev = 125.263
+  CI (99.9%): [1142.174, 1520.933] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate.norm":
+  512.001 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (512.001, 512.001, 512.002), stdev = 0.001
+  CI (99.9%): [512.001, 512.002] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.count":
+  44.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (3.000, 4.400, 5.000), stdev = 0.699
+  CI (99.9%): [44.000, 44.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.time":
+  119.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (8.000, 11.900, 22.000), stdev = 4.606
+  CI (99.9%): [119.000, 119.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable
+# Parameters: (policies = 0, target = LAST)
+
+# Run progress: 8.33% complete, ETA 00:06:37
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 497.125 ns/op
+# Warmup Iteration   2: 389.587 ns/op
+# Warmup Iteration   3: 337.278 ns/op
+Iteration   1: 353.698 ns/op
+                 gc.alloc.rate:      1380.071 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   2: 334.803 ns/op
+                 gc.alloc.rate:      1458.078 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   3: 352.047 ns/op
+                 gc.alloc.rate:      1386.467 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   4: 319.533 ns/op
+                 gc.alloc.rate:      1527.613 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   5: 333.912 ns/op
+                 gc.alloc.rate:      1461.916 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+
+# Run progress: 12.50% complete, ETA 00:06:15
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 412.758 ns/op
+# Warmup Iteration   2: 345.576 ns/op
+# Warmup Iteration   3: 356.984 ns/op
+Iteration   1: 321.849 ns/op
+                 gc.alloc.rate:      1516.716 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   2: 365.000 ns/op
+                 gc.alloc.rate:      1337.103 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   3: 327.399 ns/op
+                 gc.alloc.rate:      1491.069 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   4: 333.331 ns/op
+                 gc.alloc.rate:      1464.337 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   5: 343.229 ns/op
+                 gc.alloc.rate:      1422.021 MB/sec
+                 gc.alloc.rate.norm: 512.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable":
+  338.480 ±(99.9%) 22.315 ns/op [Average]
+  (min, avg, max) = (319.533, 338.480, 365.000), stdev = 14.760
+  CI (99.9%): [316.165, 360.795] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate":
+  1444.539 ±(99.9%) 93.918 MB/sec [Average]
+  (min, avg, max) = (1337.103, 1444.539, 1527.613), stdev = 62.121
+  CI (99.9%): [1350.621, 1538.457] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate.norm":
+  512.001 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (512.001, 512.001, 512.001), stdev = 0.001
+  CI (99.9%): [512.001, 512.001] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.count":
+  46.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (4.000, 4.600, 5.000), stdev = 0.516
+  CI (99.9%): [46.000, 46.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.time":
+  108.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (8.000, 10.800, 16.000), stdev = 2.616
+  CI (99.9%): [108.000, 108.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable
+# Parameters: (policies = 8, target = FIRST)
+
+# Run progress: 16.67% complete, ETA 00:05:57
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 562.043 ns/op
+# Warmup Iteration   2: 442.000 ns/op
+# Warmup Iteration   3: 409.089 ns/op
+Iteration   1: 449.398 ns/op
+                 gc.alloc.rate:      1255.997 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   2: 411.856 ns/op
+                 gc.alloc.rate:      1370.451 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   3: 437.454 ns/op
+                 gc.alloc.rate:      1290.190 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   4: 393.491 ns/op
+                 gc.alloc.rate:      1434.456 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   5: 412.259 ns/op
+                 gc.alloc.rate:      1369.051 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            10.000 ms
+
+
+# Run progress: 20.83% complete, ETA 00:05:38
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 507.936 ns/op
+# Warmup Iteration   2: 443.862 ns/op
+# Warmup Iteration   3: 418.980 ns/op
+Iteration   1: 396.714 ns/op
+                 gc.alloc.rate:      1422.707 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   2: 481.834 ns/op
+                 gc.alloc.rate:      1171.342 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            6.000 ms
+
+Iteration   3: 389.108 ns/op
+                 gc.alloc.rate:      1450.441 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   4: 435.875 ns/op
+                 gc.alloc.rate:      1294.976 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   5: 426.766 ns/op
+                 gc.alloc.rate:      1322.467 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            10.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable":
+  423.476 ±(99.9%) 43.629 ns/op [Average]
+  (min, avg, max) = (389.108, 423.476, 481.834), stdev = 28.858
+  CI (99.9%): [379.847, 467.104] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate":
+  1338.208 ±(99.9%) 133.349 MB/sec [Average]
+  (min, avg, max) = (1171.342, 1338.208, 1450.441), stdev = 88.202
+  CI (99.9%): [1204.859, 1471.557] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate.norm":
+  592.001 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (592.001, 592.001, 592.002), stdev = 0.001
+  CI (99.9%): [592.001, 592.002] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.count":
+  44.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (3.000, 4.400, 5.000), stdev = 0.699
+  CI (99.9%): [44.000, 44.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.time":
+  107.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (6.000, 10.700, 18.000), stdev = 3.860
+  CI (99.9%): [107.000, 107.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable
+# Parameters: (policies = 8, target = LAST)
+
+# Run progress: 25.00% complete, ETA 00:05:20
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1814.760 ns/op
+# Warmup Iteration   2: 1342.963 ns/op
+# Warmup Iteration   3: 1330.262 ns/op
+Iteration   1: 1327.275 ns/op
+                 gc.alloc.rate:      856.121 MB/sec
+                 gc.alloc.rate.norm: 1192.005 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   2: 1273.267 ns/op
+                 gc.alloc.rate:      892.412 MB/sec
+                 gc.alloc.rate.norm: 1192.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            22.000 ms
+
+Iteration   3: 1334.750 ns/op
+                 gc.alloc.rate:      851.464 MB/sec
+                 gc.alloc.rate.norm: 1192.005 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   4: 1267.274 ns/op
+                 gc.alloc.rate:      896.805 MB/sec
+                 gc.alloc.rate.norm: 1192.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            6.000 ms
+
+Iteration   5: 1317.033 ns/op
+                 gc.alloc.rate:      862.958 MB/sec
+                 gc.alloc.rate.norm: 1192.005 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            6.000 ms
+
+
+# Run progress: 29.17% complete, ETA 00:05:02
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1568.344 ns/op
+# Warmup Iteration   2: 1386.215 ns/op
+# Warmup Iteration   3: 1293.724 ns/op
+Iteration   1: 1243.954 ns/op
+                 gc.alloc.rate:      913.667 MB/sec
+                 gc.alloc.rate.norm: 1192.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   2: 1406.022 ns/op
+                 gc.alloc.rate:      808.309 MB/sec
+                 gc.alloc.rate.norm: 1192.005 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   3: 1247.618 ns/op
+                 gc.alloc.rate:      910.911 MB/sec
+                 gc.alloc.rate.norm: 1192.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   4: 1364.133 ns/op
+                 gc.alloc.rate:      832.726 MB/sec
+                 gc.alloc.rate.norm: 1192.005 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            7.000 ms
+
+Iteration   5: 1278.066 ns/op
+                 gc.alloc.rate:      889.267 MB/sec
+                 gc.alloc.rate.norm: 1192.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            6.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable":
+  1305.939 ±(99.9%) 80.308 ns/op [Average]
+  (min, avg, max) = (1243.954, 1305.939, 1406.022), stdev = 53.119
+  CI (99.9%): [1225.632, 1386.247] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate":
+  871.464 ±(99.9%) 52.692 MB/sec [Average]
+  (min, avg, max) = (808.309, 871.464, 913.667), stdev = 34.852
+  CI (99.9%): [818.773, 924.156] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate.norm":
+  1192.005 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (1192.004, 1192.005, 1192.005), stdev = 0.001
+  CI (99.9%): [1192.004, 1192.005] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.count":
+  29.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (2.000, 2.900, 3.000), stdev = 0.316
+  CI (99.9%): [29.000, 29.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.time":
+  111.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (6.000, 11.100, 22.000), stdev = 5.801
+  CI (99.9%): [111.000, 111.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable
+# Parameters: (policies = 64, target = FIRST)
+
+# Run progress: 33.33% complete, ETA 00:04:44
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 520.455 ns/op
+# Warmup Iteration   2: 413.232 ns/op
+# Warmup Iteration   3: 477.698 ns/op
+Iteration   1: 412.229 ns/op
+                 gc.alloc.rate:      1369.198 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   2: 406.431 ns/op
+                 gc.alloc.rate:      1388.649 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           5.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   3: 429.463 ns/op
+                 gc.alloc.rate:      1314.173 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            7.000 ms
+
+Iteration   4: 425.883 ns/op
+                 gc.alloc.rate:      1325.171 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   5: 467.502 ns/op
+                 gc.alloc.rate:      1207.309 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+
+# Run progress: 37.50% complete, ETA 00:04:26
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 948.248 ns/op
+# Warmup Iteration   2: 772.819 ns/op
+# Warmup Iteration   3: 696.104 ns/op
+Iteration   1: 632.475 ns/op
+                 gc.alloc.rate:      892.398 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            21.000 ms
+
+Iteration   2: 413.088 ns/op
+                 gc.alloc.rate:      1366.219 MB/sec
+                 gc.alloc.rate.norm: 592.001 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            34.000 ms
+
+Iteration   3: 485.829 ns/op
+                 gc.alloc.rate:      1161.674 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   4: 428.988 ns/op
+                 gc.alloc.rate:      1315.746 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   5: 448.473 ns/op
+                 gc.alloc.rate:      1258.413 MB/sec
+                 gc.alloc.rate.norm: 592.002 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            9.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable":
+  455.036 ±(99.9%) 101.754 ns/op [Average]
+  (min, avg, max) = (406.431, 455.036, 632.475), stdev = 67.304
+  CI (99.9%): [353.282, 556.790] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate":
+  1259.895 ±(99.9%) 224.032 MB/sec [Average]
+  (min, avg, max) = (892.398, 1259.895, 1388.649), stdev = 148.183
+  CI (99.9%): [1035.863, 1483.927] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate.norm":
+  592.002 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (592.001, 592.002, 592.002), stdev = 0.001
+  CI (99.9%): [592.001, 592.002] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.count":
+  40.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (3.000, 4.000, 5.000), stdev = 0.471
+  CI (99.9%): [40.000, 40.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.time":
+  131.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (7.000, 13.100, 34.000), stdev = 8.647
+  CI (99.9%): [131.000, 131.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable
+# Parameters: (policies = 64, target = LAST)
+
+# Run progress: 41.67% complete, ETA 00:04:10
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 11495.891 ns/op
+# Warmup Iteration   2: 9624.423 ns/op
+# Warmup Iteration   3: 9084.661 ns/op
+Iteration   1: 2271125.091 ns/op
+                 gc.alloc.rate:      2.382 MB/sec
+                 gc.alloc.rate.norm: 5672.052 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   2: 11117.728 ns/op
+                 gc.alloc.rate:      486.328 MB/sec
+                 gc.alloc.rate.norm: 5672.039 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   3: 3609063.945 ns/op
+                 gc.alloc.rate:      1.499 MB/sec
+                 gc.alloc.rate.norm: 5672.039 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   4: 11531.774 ns/op
+                 gc.alloc.rate:      468.951 MB/sec
+                 gc.alloc.rate.norm: 5672.040 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            7.000 ms
+
+Iteration   5: 11740.688 ns/op
+                 gc.alloc.rate:      460.591 MB/sec
+                 gc.alloc.rate.norm: 5672.041 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            11.000 ms
+
+
+# Run progress: 45.83% complete, ETA 00:22:39
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 3738.571 ns/op
+# Warmup Iteration   2: 3662.988 ns/op
+# Warmup Iteration   3: 18221.323 ns/op
+Iteration   1: 9089.791 ns/op
+                 gc.alloc.rate:      594.906 MB/sec
+                 gc.alloc.rate.norm: 5672.032 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            15.000 ms
+
+Iteration   2: 8508.722 ns/op
+                 gc.alloc.rate:      635.415 MB/sec
+                 gc.alloc.rate.norm: 5672.030 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   3: 6071.306 ns/op
+                 gc.alloc.rate:      890.620 MB/sec
+                 gc.alloc.rate.norm: 5672.021 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            5.000 ms
+
+Iteration   4: 5365.099 ns/op
+                 gc.alloc.rate:      1007.995 MB/sec
+                 gc.alloc.rate.norm: 5672.019 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   5: 5582.003 ns/op
+                 gc.alloc.rate:      968.850 MB/sec
+                 gc.alloc.rate.norm: 5672.020 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            5.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable":
+  594919.615 ±(99.9%) 1928545.347 ns/op [Average]
+  (min, avg, max) = (5365.099, 594919.615, 3609063.945), stdev = 1275613.339
+  CI (99.9%): [≈ 0, 2523464.961] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate":
+  551.754 ±(99.9%) 535.674 MB/sec [Average]
+  (min, avg, max) = (1.499, 551.754, 1007.995), stdev = 354.315
+  CI (99.9%): [16.079, 1087.428] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.alloc.rate.norm":
+  5672.033 ±(99.9%) 0.017 B/op [Average]
+  (min, avg, max) = (5672.019, 5672.033, 5672.052), stdev = 0.011
+  CI (99.9%): [5672.017, 5672.050] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.count":
+  21.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (1.000, 2.100, 3.000), stdev = 0.738
+  CI (99.9%): [21.000, 21.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.applicable:gc.time":
+  85.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (4.000, 8.500, 15.000), stdev = 4.007
+  CI (99.9%): [85.000, 85.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings
+# Parameters: (policies = 0, target = FIRST)
+
+# Run progress: 50.00% complete, ETA 00:29:09
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 398.807 ns/op
+# Warmup Iteration   2: 363.048 ns/op
+# Warmup Iteration   3: 359.060 ns/op
+Iteration   1: 370.973 ns/op
+                 gc.alloc.rate:      2508.428 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   2: 373.517 ns/op
+                 gc.alloc.rate:      2491.143 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   3: 367.023 ns/op
+                 gc.alloc.rate:      2535.602 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   4: 363.284 ns/op
+                 gc.alloc.rate:      2561.331 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   5: 363.591 ns/op
+                 gc.alloc.rate:      2559.294 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            12.000 ms
+
+
+# Run progress: 54.17% complete, ETA 00:24:54
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 427.082 ns/op
+# Warmup Iteration   2: 376.058 ns/op
+# Warmup Iteration   3: 361.473 ns/op
+Iteration   1: 343.343 ns/op
+                 gc.alloc.rate:      2710.513 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   2: 340.207 ns/op
+                 gc.alloc.rate:      2735.201 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   3: 346.377 ns/op
+                 gc.alloc.rate:      2686.666 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 343.969 ns/op
+                 gc.alloc.rate:      2705.327 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   5: 349.569 ns/op
+                 gc.alloc.rate:      2661.789 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            11.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings":
+  356.185 ±(99.9%) 19.198 ns/op [Average]
+  (min, avg, max) = (340.207, 356.185, 373.517), stdev = 12.698
+  CI (99.9%): [336.987, 375.383] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate":
+  2615.530 ±(99.9%) 140.781 MB/sec [Average]
+  (min, avg, max) = (2491.143, 2615.530, 2735.201), stdev = 93.118
+  CI (99.9%): [2474.749, 2756.310] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm":
+  976.001 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (976.001, 976.001, 976.001), stdev = 0.001
+  CI (99.9%): [976.001, 976.001] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.count":
+  85.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (8.000, 8.500, 9.000), stdev = 0.527
+  CI (99.9%): [85.000, 85.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.time":
+  119.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (11.000, 11.900, 13.000), stdev = 0.568
+  CI (99.9%): [119.000, 119.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings
+# Parameters: (policies = 0, target = LAST)
+
+# Run progress: 58.33% complete, ETA 00:21:13
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 405.598 ns/op
+# Warmup Iteration   2: 360.567 ns/op
+# Warmup Iteration   3: 347.383 ns/op
+Iteration   1: 341.234 ns/op
+                 gc.alloc.rate:      2726.871 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   2: 368.999 ns/op
+                 gc.alloc.rate:      2521.939 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   3: 332.716 ns/op
+                 gc.alloc.rate:      2796.991 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   4: 336.403 ns/op
+                 gc.alloc.rate:      2766.363 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   5: 339.143 ns/op
+                 gc.alloc.rate:      2743.837 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            13.000 ms
+
+
+# Run progress: 62.50% complete, ETA 00:18:00
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 528.378 ns/op
+# Warmup Iteration   2: 425.323 ns/op
+# Warmup Iteration   3: 547.373 ns/op
+Iteration   1: 1057.415 ns/op
+                 gc.alloc.rate:      879.872 MB/sec
+                 gc.alloc.rate.norm: 976.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   2: 370.335 ns/op
+                 gc.alloc.rate:      2512.542 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   3: 518.503 ns/op
+                 gc.alloc.rate:      1794.501 MB/sec
+                 gc.alloc.rate.norm: 976.002 B/op
+                 gc.count:           6.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 750.930 ns/op
+                 gc.alloc.rate:      1239.143 MB/sec
+                 gc.alloc.rate.norm: 976.003 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            10.000 ms
+
+Iteration   5: 402.453 ns/op
+                 gc.alloc.rate:      2312.277 MB/sec
+                 gc.alloc.rate.norm: 976.001 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            10.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings":
+  481.813 ±(99.9%) 363.416 ns/op [Average]
+  (min, avg, max) = (332.716, 481.813, 1057.415), stdev = 240.377
+  CI (99.9%): [118.397, 845.229] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate":
+  2229.434 ±(99.9%) 1043.340 MB/sec [Average]
+  (min, avg, max) = (879.872, 2229.434, 2796.991), stdev = 690.105
+  CI (99.9%): [1186.094, 3272.774] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm":
+  976.002 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (976.001, 976.002, 976.004), stdev = 0.001
+  CI (99.9%): [976.000, 976.003] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.count":
+  73.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (3.000, 7.300, 9.000), stdev = 2.214
+  CI (99.9%): [73.000, 73.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.time":
+  116.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (8.000, 11.600, 14.000), stdev = 1.838
+  CI (99.9%): [116.000, 116.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings
+# Parameters: (policies = 8, target = FIRST)
+
+# Run progress: 66.67% complete, ETA 00:15:08
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 358.738 ns/op
+# Warmup Iteration   2: 1030.075 ns/op
+# Warmup Iteration   3: 1160.904 ns/op
+Iteration   1: 1198.148 ns/op
+                 gc.alloc.rate:      903.894 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   2: 1080.657 ns/op
+                 gc.alloc.rate:      1002.009 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   3: 1340.441 ns/op
+                 gc.alloc.rate:      807.876 MB/sec
+                 gc.alloc.rate.norm: 1136.005 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            6.000 ms
+
+Iteration   4: 1027.858 ns/op
+                 gc.alloc.rate:      1053.651 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   5: 1073.143 ns/op
+                 gc.alloc.rate:      1009.143 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            8.000 ms
+
+
+# Run progress: 70.83% complete, ETA 00:12:34
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1282.150 ns/op
+# Warmup Iteration   2: 1208.421 ns/op
+# Warmup Iteration   3: 1100.879 ns/op
+Iteration   1: 1123.150 ns/op
+                 gc.alloc.rate:      964.361 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            25.000 ms
+
+Iteration   2: 1069.996 ns/op
+                 gc.alloc.rate:      1012.186 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            29.000 ms
+
+Iteration   3: 1047.005 ns/op
+                 gc.alloc.rate:      1032.325 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   4: 1143.100 ns/op
+                 gc.alloc.rate:      947.502 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   5: 1057.404 ns/op
+                 gc.alloc.rate:      1024.301 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            8.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings":
+  1116.090 ±(99.9%) 141.711 ns/op [Average]
+  (min, avg, max) = (1027.858, 1116.090, 1340.441), stdev = 93.733
+  CI (99.9%): [974.380, 1257.801] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate":
+  975.725 ±(99.9%) 111.590 MB/sec [Average]
+  (min, avg, max) = (807.876, 975.725, 1053.651), stdev = 73.810
+  CI (99.9%): [864.135, 1087.315] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm":
+  1136.004 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (1136.004, 1136.004, 1136.005), stdev = 0.001
+  CI (99.9%): [1136.003, 1136.004] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.count":
+  32.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (2.000, 3.200, 4.000), stdev = 0.632
+  CI (99.9%): [32.000, 32.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.time":
+  127.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (6.000, 12.700, 29.000), stdev = 7.861
+  CI (99.9%): [127.000, 127.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings
+# Parameters: (policies = 8, target = LAST)
+
+# Run progress: 75.00% complete, ETA 00:10:17
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 4114.265 ns/op
+# Warmup Iteration   2: 3603.325 ns/op
+# Warmup Iteration   3: 3627.811 ns/op
+Iteration   1: 3672.925 ns/op
+                 gc.alloc.rate:      606.312 MB/sec
+                 gc.alloc.rate.norm: 2336.013 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   2: 3508.298 ns/op
+                 gc.alloc.rate:      634.842 MB/sec
+                 gc.alloc.rate.norm: 2336.012 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            15.000 ms
+
+Iteration   3: 3331.512 ns/op
+                 gc.alloc.rate:      668.535 MB/sec
+                 gc.alloc.rate.norm: 2336.012 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            17.000 ms
+
+Iteration   4: 4124.349 ns/op
+                 gc.alloc.rate:      540.011 MB/sec
+                 gc.alloc.rate.norm: 2336.014 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            26.000 ms
+
+Iteration   5: 3295.273 ns/op
+                 gc.alloc.rate:      675.806 MB/sec
+                 gc.alloc.rate.norm: 2336.012 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            6.000 ms
+
+
+# Run progress: 79.17% complete, ETA 00:08:12
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 4405.202 ns/op
+# Warmup Iteration   2: 3514.790 ns/op
+# Warmup Iteration   3: 4088.121 ns/op
+Iteration   1: 3429.343 ns/op
+                 gc.alloc.rate:      649.401 MB/sec
+                 gc.alloc.rate.norm: 2336.012 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   2: 3515.846 ns/op
+                 gc.alloc.rate:      633.455 MB/sec
+                 gc.alloc.rate.norm: 2336.012 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            36.000 ms
+
+Iteration   3: 3846.045 ns/op
+                 gc.alloc.rate:      579.038 MB/sec
+                 gc.alloc.rate.norm: 2336.013 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            5.000 ms
+
+Iteration   4: 3451.897 ns/op
+                 gc.alloc.rate:      645.256 MB/sec
+                 gc.alloc.rate.norm: 2336.012 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            55.000 ms
+
+Iteration   5: 3483.529 ns/op
+                 gc.alloc.rate:      639.353 MB/sec
+                 gc.alloc.rate.norm: 2336.012 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            6.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings":
+  3565.902 ±(99.9%) 381.885 ns/op [Average]
+  (min, avg, max) = (3295.273, 3565.902, 4124.349), stdev = 252.593
+  CI (99.9%): [3184.017, 3947.787] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate":
+  627.201 ±(99.9%) 62.727 MB/sec [Average]
+  (min, avg, max) = (540.011, 627.201, 675.806), stdev = 41.490
+  CI (99.9%): [564.473, 689.928] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm":
+  2336.012 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (2336.012, 2336.012, 2336.014), stdev = 0.001
+  CI (99.9%): [2336.011, 2336.014] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.count":
+  21.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (1.000, 2.100, 3.000), stdev = 0.568
+  CI (99.9%): [21.000, 21.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.time":
+  201.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (5.000, 20.100, 55.000), stdev = 15.567
+  CI (99.9%): [201.000, 201.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings
+# Parameters: (policies = 64, target = FIRST)
+
+# Run progress: 83.33% complete, ETA 00:06:17
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1315.112 ns/op
+# Warmup Iteration   2: 1081.252 ns/op
+# Warmup Iteration   3: 1035.370 ns/op
+Iteration   1: 1025.348 ns/op
+                 gc.alloc.rate:      1056.311 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            40.000 ms
+
+Iteration   2: 975.168 ns/op
+                 gc.alloc.rate:      1110.527 MB/sec
+                 gc.alloc.rate.norm: 1136.003 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   3: 1010.779 ns/op
+                 gc.alloc.rate:      1071.326 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   4: 1045.876 ns/op
+                 gc.alloc.rate:      1035.508 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   5: 1014.823 ns/op
+                 gc.alloc.rate:      1067.235 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            9.000 ms
+
+
+# Run progress: 87.50% complete, ETA 00:04:32
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 1277.559 ns/op
+# Warmup Iteration   2: 1151.118 ns/op
+# Warmup Iteration   3: 1134.682 ns/op
+Iteration   1: 1090.098 ns/op
+                 gc.alloc.rate:      993.511 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            40.000 ms
+
+Iteration   2: 1217.801 ns/op
+                 gc.alloc.rate:      889.236 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            26.000 ms
+
+Iteration   3: 1117.319 ns/op
+                 gc.alloc.rate:      969.104 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   4: 1069.894 ns/op
+                 gc.alloc.rate:      1012.390 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           4.000 counts
+                 gc.time:            11.000 ms
+
+Iteration   5: 999.299 ns/op
+                 gc.alloc.rate:      1083.863 MB/sec
+                 gc.alloc.rate.norm: 1136.004 B/op
+                 gc.count:           3.000 counts
+                 gc.time:            8.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings":
+  1056.641 ±(99.9%) 107.877 ns/op [Average]
+  (min, avg, max) = (975.168, 1056.641, 1217.801), stdev = 71.354
+  CI (99.9%): [948.764, 1164.517] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate":
+  1028.901 ±(99.9%) 98.696 MB/sec [Average]
+  (min, avg, max) = (889.236, 1028.901, 1110.527), stdev = 65.282
+  CI (99.9%): [930.205, 1127.597] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm":
+  1136.004 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (1136.003, 1136.004, 1136.004), stdev = 0.001
+  CI (99.9%): [1136.003, 1136.004] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.count":
+  34.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (3.000, 3.400, 4.000), stdev = 0.516
+  CI (99.9%): [34.000, 34.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.time":
+  174.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (8.000, 17.400, 40.000), stdev = 12.989
+  CI (99.9%): [174.000, 174.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 25.0.5.1, OpenJDK 64-Bit Server VM, 25.0.5.1+2-LTS
+# VM invoker: C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe
+# VM options: -Xms1g -Xmx1g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings
+# Parameters: (policies = 64, target = LAST)
+
+# Run progress: 91.67% complete, ETA 00:02:54
+# Fork: 1 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 32189.659 ns/op
+# Warmup Iteration   2: 27622.353 ns/op
+# Warmup Iteration   3: 27717.659 ns/op
+Iteration   1: 25825.109 ns/op
+                 gc.alloc.rate:      417.057 MB/sec
+                 gc.alloc.rate.norm: 11296.091 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            9.000 ms
+
+Iteration   2: 25894.311 ns/op
+                 gc.alloc.rate:      415.867 MB/sec
+                 gc.alloc.rate.norm: 11296.090 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            8.000 ms
+
+Iteration   3: 26898.730 ns/op
+                 gc.alloc.rate:      400.405 MB/sec
+                 gc.alloc.rate.norm: 11296.094 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            26.000 ms
+
+Iteration   4: 25000.690 ns/op
+                 gc.alloc.rate:      430.822 MB/sec
+                 gc.alloc.rate.norm: 11296.087 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            6.000 ms
+
+Iteration   5: 26500.180 ns/op
+                 gc.alloc.rate:      406.392 MB/sec
+                 gc.alloc.rate.norm: 11296.092 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            18.000 ms
+
+
+# Run progress: 95.83% complete, ETA 00:01:24
+# Fork: 2 of 2
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/D:/Projects/SD_Portfolio_Projects/rate-limiter/benchmarks/jmh/target/benchmarks.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 28380.159 ns/op
+# Warmup Iteration   2: 27036.013 ns/op
+# Warmup Iteration   3: 25276.106 ns/op
+Iteration   1: 26204.833 ns/op
+                 gc.alloc.rate:      410.994 MB/sec
+                 gc.alloc.rate.norm: 11296.092 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            12.000 ms
+
+Iteration   2: 25315.077 ns/op
+                 gc.alloc.rate:      425.368 MB/sec
+                 gc.alloc.rate.norm: 11296.089 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            37.000 ms
+
+Iteration   3: 24935.999 ns/op
+                 gc.alloc.rate:      431.910 MB/sec
+                 gc.alloc.rate.norm: 11296.087 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            18.000 ms
+
+Iteration   4: 26473.816 ns/op
+                 gc.alloc.rate:      406.833 MB/sec
+                 gc.alloc.rate.norm: 11296.092 B/op
+                 gc.count:           1.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   5: 25777.125 ns/op
+                 gc.alloc.rate:      417.811 MB/sec
+                 gc.alloc.rate.norm: 11296.091 B/op
+                 gc.count:           2.000 counts
+                 gc.time:            25.000 ms
+
+
+
+Result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings":
+  25882.587 ±(99.9%) 992.385 ns/op [Average]
+  (min, avg, max) = (24935.999, 25882.587, 26898.730), stdev = 656.401
+  CI (99.9%): [24890.202, 26874.972] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate":
+  416.346 ±(99.9%) 16.003 MB/sec [Average]
+  (min, avg, max) = (400.405, 416.346, 431.910), stdev = 10.585
+  CI (99.9%): [400.343, 432.349] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm":
+  11296.090 ±(99.9%) 0.003 B/op [Average]
+  (min, avg, max) = (11296.087, 11296.090, 11296.094), stdev = 0.002
+  CI (99.9%): [11296.087, 11296.094] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.count":
+  13.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (1.000, 1.300, 2.000), stdev = 0.483
+  CI (99.9%): [13.000, 13.000] (assumes normal distribution)
+
+Secondary result "com.portfolio.ratelimiter.spring.PolicySelectionBenchmark.selectBothReadings:gc.time":
+  172.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (6.000, 17.200, 37.000), stdev = 9.739
+  CI (99.9%): [172.000, 172.000] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:32:41
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                                       (policies)  (target)  Mode  Cnt       Score         Error   Units
+PolicySelectionBenchmark.applicable                                      0     FIRST  avgt   10     369.805 ±      57.536   ns/op
+PolicySelectionBenchmark.applicable:gc.alloc.rate                        0     FIRST  avgt   10    1331.553 ±     189.380  MB/sec
+PolicySelectionBenchmark.applicable:gc.alloc.rate.norm                   0     FIRST  avgt   10     512.001 ±       0.001    B/op
+PolicySelectionBenchmark.applicable:gc.count                             0     FIRST  avgt   10      44.000                counts
+PolicySelectionBenchmark.applicable:gc.time                              0     FIRST  avgt   10     119.000                    ms
+PolicySelectionBenchmark.applicable                                      0      LAST  avgt   10     338.480 ±      22.315   ns/op
+PolicySelectionBenchmark.applicable:gc.alloc.rate                        0      LAST  avgt   10    1444.539 ±      93.918  MB/sec
+PolicySelectionBenchmark.applicable:gc.alloc.rate.norm                   0      LAST  avgt   10     512.001 ±       0.001    B/op
+PolicySelectionBenchmark.applicable:gc.count                             0      LAST  avgt   10      46.000                counts
+PolicySelectionBenchmark.applicable:gc.time                              0      LAST  avgt   10     108.000                    ms
+PolicySelectionBenchmark.applicable                                      8     FIRST  avgt   10     423.476 ±      43.629   ns/op
+PolicySelectionBenchmark.applicable:gc.alloc.rate                        8     FIRST  avgt   10    1338.208 ±     133.349  MB/sec
+PolicySelectionBenchmark.applicable:gc.alloc.rate.norm                   8     FIRST  avgt   10     592.001 ±       0.001    B/op
+PolicySelectionBenchmark.applicable:gc.count                             8     FIRST  avgt   10      44.000                counts
+PolicySelectionBenchmark.applicable:gc.time                              8     FIRST  avgt   10     107.000                    ms
+PolicySelectionBenchmark.applicable                                      8      LAST  avgt   10    1305.939 ±      80.308   ns/op
+PolicySelectionBenchmark.applicable:gc.alloc.rate                        8      LAST  avgt   10     871.464 ±      52.692  MB/sec
+PolicySelectionBenchmark.applicable:gc.alloc.rate.norm                   8      LAST  avgt   10    1192.005 ±       0.001    B/op
+PolicySelectionBenchmark.applicable:gc.count                             8      LAST  avgt   10      29.000                counts
+PolicySelectionBenchmark.applicable:gc.time                              8      LAST  avgt   10     111.000                    ms
+PolicySelectionBenchmark.applicable                                     64     FIRST  avgt   10     455.036 ±     101.754   ns/op
+PolicySelectionBenchmark.applicable:gc.alloc.rate                       64     FIRST  avgt   10    1259.895 ±     224.032  MB/sec
+PolicySelectionBenchmark.applicable:gc.alloc.rate.norm                  64     FIRST  avgt   10     592.002 ±       0.001    B/op
+PolicySelectionBenchmark.applicable:gc.count                            64     FIRST  avgt   10      40.000                counts
+PolicySelectionBenchmark.applicable:gc.time                             64     FIRST  avgt   10     131.000                    ms
+PolicySelectionBenchmark.applicable                                     64      LAST  avgt   10  594919.615 ± 1928545.347   ns/op
+PolicySelectionBenchmark.applicable:gc.alloc.rate                       64      LAST  avgt   10     551.754 ±     535.674  MB/sec
+PolicySelectionBenchmark.applicable:gc.alloc.rate.norm                  64      LAST  avgt   10    5672.033 ±       0.017    B/op
+PolicySelectionBenchmark.applicable:gc.count                            64      LAST  avgt   10      21.000                counts
+PolicySelectionBenchmark.applicable:gc.time                             64      LAST  avgt   10      85.000                    ms
+PolicySelectionBenchmark.selectBothReadings                              0     FIRST  avgt   10     356.185 ±      19.198   ns/op
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate                0     FIRST  avgt   10    2615.530 ±     140.781  MB/sec
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm           0     FIRST  avgt   10     976.001 ±       0.001    B/op
+PolicySelectionBenchmark.selectBothReadings:gc.count                     0     FIRST  avgt   10      85.000                counts
+PolicySelectionBenchmark.selectBothReadings:gc.time                      0     FIRST  avgt   10     119.000                    ms
+PolicySelectionBenchmark.selectBothReadings                              0      LAST  avgt   10     481.813 ±     363.416   ns/op
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate                0      LAST  avgt   10    2229.434 ±    1043.340  MB/sec
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm           0      LAST  avgt   10     976.002 ±       0.001    B/op
+PolicySelectionBenchmark.selectBothReadings:gc.count                     0      LAST  avgt   10      73.000                counts
+PolicySelectionBenchmark.selectBothReadings:gc.time                      0      LAST  avgt   10     116.000                    ms
+PolicySelectionBenchmark.selectBothReadings                              8     FIRST  avgt   10    1116.090 ±     141.711   ns/op
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate                8     FIRST  avgt   10     975.725 ±     111.590  MB/sec
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm           8     FIRST  avgt   10    1136.004 ±       0.001    B/op
+PolicySelectionBenchmark.selectBothReadings:gc.count                     8     FIRST  avgt   10      32.000                counts
+PolicySelectionBenchmark.selectBothReadings:gc.time                      8     FIRST  avgt   10     127.000                    ms
+PolicySelectionBenchmark.selectBothReadings                              8      LAST  avgt   10    3565.902 ±     381.885   ns/op
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate                8      LAST  avgt   10     627.201 ±      62.727  MB/sec
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm           8      LAST  avgt   10    2336.012 ±       0.001    B/op
+PolicySelectionBenchmark.selectBothReadings:gc.count                     8      LAST  avgt   10      21.000                counts
+PolicySelectionBenchmark.selectBothReadings:gc.time                      8      LAST  avgt   10     201.000                    ms
+PolicySelectionBenchmark.selectBothReadings                             64     FIRST  avgt   10    1056.641 ±     107.877   ns/op
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate               64     FIRST  avgt   10    1028.901 ±      98.696  MB/sec
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm          64     FIRST  avgt   10    1136.004 ±       0.001    B/op
+PolicySelectionBenchmark.selectBothReadings:gc.count                    64     FIRST  avgt   10      34.000                counts
+PolicySelectionBenchmark.selectBothReadings:gc.time                     64     FIRST  avgt   10     174.000                    ms
+PolicySelectionBenchmark.selectBothReadings                             64      LAST  avgt   10   25882.587 ±     992.385   ns/op
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate               64      LAST  avgt   10     416.346 ±      16.003  MB/sec
+PolicySelectionBenchmark.selectBothReadings:gc.alloc.rate.norm          64      LAST  avgt   10   11296.090 ±       0.003    B/op
+PolicySelectionBenchmark.selectBothReadings:gc.count                    64      LAST  avgt   10      13.000                counts
+PolicySelectionBenchmark.selectBothReadings:gc.time                     64      LAST  avgt   10     172.000                    ms
+
+Benchmark result is saved to benchmarks\results\policy-selection\20261221-145031\session-2-gc.json

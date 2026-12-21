@@ -3,6 +3,7 @@ package com.example.orders;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.portfolio.ratelimiter.core.RateLimiter;
+import com.portfolio.ratelimiter.spring.RateGuardClock;
 import com.portfolio.ratelimiter.spring.RateLimitFilter;
 import com.portfolio.ratelimiter.spring.identity.ClientIdentifier;
 import io.micrometer.core.instrument.Counter;
@@ -216,8 +217,16 @@ class InternalDispatchTest {
     @BeforeAll
     void start() {
         String[] settings = {"--rateguard.limit=" + LIMIT, "--spring.profiles.active=per-tenant"};
-        apps = Map.of("once", Orders.start(List.of(Endpoints.class, Servlets.class), settings),
-                "twice", Orders.start(List.of(Endpoints.class, Servlets.class, RegisteredTwice.class), settings));
+        apps = Map.of("once", Orders.start(List.of(StoppedClock.class, Endpoints.class, Servlets.class), settings),
+                "twice", Orders.start(List.of(StoppedClock.class, Endpoints.class, Servlets.class, RegisteredTwice.class), settings));
+    }
+
+    /** Every window would otherwise be a real clock minute, and a test crossing one would get a fresh quota. */
+    @Test
+    void rateGuardReadsTheStoppedClock() {
+        for (Orders app : apps.values()) {
+            assertThat(app.context().getBean(RateGuardClock.class).clock().instant()).isEqualTo(StoppedClock.NOW);
+        }
     }
 
     @AfterAll
@@ -344,7 +353,7 @@ class InternalDispatchTest {
     /** With everything protected except /open, the view behind an excluded endpoint isn't a request of its own. */
     @Test
     void viewsOfExcludedEndpointsAreNotCounted() throws Exception {
-        try (Orders app = Orders.start(List.of(Endpoints.class, Servlets.class), "--rateguard.limit=" + LIMIT,
+        try (Orders app = Orders.start(List.of(StoppedClock.class, Endpoints.class, Servlets.class), "--rateguard.limit=" + LIMIT,
                 "--spring.profiles.active=per-tenant", "--rateguard.protected-paths=/**",
                 "--rateguard.excluded-paths=/open/**")) {
             assertThat(app.get("/open/view", "X-Tenant", "v").body()).isEqualTo("view");

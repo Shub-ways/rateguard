@@ -1,6 +1,7 @@
 package com.portfolio.ratelimiter.spring;
 
 import com.portfolio.ratelimiter.core.Algorithm;
+import com.portfolio.ratelimiter.core.ClientCapacity;
 import com.portfolio.ratelimiter.core.RateLimitPolicy;
 import com.portfolio.ratelimiter.core.RateLimiter;
 import com.portfolio.ratelimiter.core.TokenBucketRateLimiter;
@@ -28,12 +29,21 @@ final class RateLimiterFactory {
      * at least one request, or a client could never get through.
      */
     static TokenBucketRateLimiter localFallback(RateGuardProperties properties, Clock clock) {
+        return localFallback(properties, clock, new ClientCapacity(properties.redis().localFallback().maxClients()));
+    }
+
+    /** @param capacity bounds the clients of this and of the other quotas' local fallbacks together */
+    static TokenBucketRateLimiter localFallback(RateGuardProperties properties, Clock clock, ClientCapacity capacity) {
         TokenBucketSettings whole = properties.algorithm() == Algorithm.TOKEN_BUCKET
                 ? TokenBucketSettings.of(properties)
                 : new TokenBucketSettings(properties.limit(), properties.limit(), properties.window());
-        RateGuardProperties.LocalFallback config = properties.redis().localFallback();
+        return localFallback(whole, properties.redis().localFallback(), clock, capacity);
+    }
+
+    static TokenBucketRateLimiter localFallback(TokenBucketSettings whole, RateGuardProperties.LocalFallback config,
+                                                Clock clock, ClientCapacity capacity) {
         return new TokenBucketRateLimiter(Math.max(1, whole.capacity() / config.instances()), whole.refillTokens(),
-                whole.refillPeriod().multipliedBy(config.instances()), clock, config.maxClients());
+                whole.refillPeriod().multipliedBy(config.instances()), clock, capacity);
     }
 
     /** The value reported as {@code X-RateLimit-Limit}, for startup logging. */

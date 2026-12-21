@@ -418,6 +418,41 @@ class CircuitBreakerRateLimiterTest {
         return results;
     }
 
+    @Test
+    void limitersGuardedByOneBreakerShareItsFailuresAndAreCutOffTogether() {
+        AtomicInteger otherCalls = new AtomicInteger();
+        AtomicBoolean otherDown = new AtomicBoolean(true);
+        RateLimiter other = breaker.guard(key -> {
+            otherCalls.incrementAndGet();
+            if (otherDown.get()) {
+                throw new RateLimiterUnavailableException("down");
+            }
+            return REJECTED;
+        });
+        breaker.tryAcquire("a");
+        fail(2);
+        assertThrows(RateLimiterUnavailableException.class, () -> other.tryAcquire("a"));
+        assertEquals(OPEN, breaker.state(), "two failures of one limiter and one of the other open it");
+        assertEquals(List.of(OPEN), transitions);
+
+        int before = calls.get();
+        for (int i = 0; i < 20; i++) {
+            assertThrows(CircuitOpenException.class, () -> breaker.tryAcquire("a"));
+            assertThrows(CircuitOpenException.class, () -> other.tryAcquire("a"));
+        }
+        assertEquals(before, calls.get());
+        assertEquals(1, otherCalls.get(), "neither backend is called while open");
+        assertEquals(40, breaker.shortCircuitedCalls());
+
+        advanceMillis(1_000);
+        otherDown.set(false);
+        assertEquals(REJECTED, other.tryAcquire("a"), "the other limiter can be the probe");
+        assertEquals(CLOSED, breaker.state());
+        succeed();
+        assertThrows(NullPointerException.class, () -> other.tryAcquire(null));
+        assertThrows(NullPointerException.class, () -> breaker.guard(null));
+    }
+
     private void fail(int times) {
         backend = key -> {
             throw new RateLimiterUnavailableException("down");

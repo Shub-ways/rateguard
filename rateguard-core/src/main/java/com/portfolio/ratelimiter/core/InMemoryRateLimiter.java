@@ -3,7 +3,6 @@ package com.portfolio.ratelimiter.core;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
 
 /**
@@ -24,7 +23,8 @@ import java.util.function.LongSupplier;
  *
  * <h2>Memory</h2>
  * One state object per key, until {@link #evictExpired()} removes it. By default the number of keys
- * is not limited. With {@code maxClients}, requests of further new keys fail with
+ * is not limited. With {@code maxClients} or a {@link ClientCapacity}, which several limiters can share,
+ * requests of further new keys fail with
  * {@link RateLimiterUnavailableException} until an eviction makes room. Existing state is never
  * dropped early, because that would hand its client a fresh quota.
  *
@@ -34,9 +34,8 @@ public abstract class InMemoryRateLimiter<S> implements RateLimiter {
 
     private final ConcurrentHashMap<String, S> states = new ConcurrentHashMap<>();
     private final LongSupplier nowMillis;
-    private final int maxClients;
-    /** Keys holding state, maintained only if {@code maxClients} is set: exact, unlike the map's size(). */
-    private final AtomicInteger clients = new AtomicInteger();
+    /** Null if the number of keys is not limited. Counts exactly, unlike the map's size(). */
+    private final ClientCapacity capacity;
 
     protected InMemoryRateLimiter(LongSupplier nowMillis) {
         this(nowMillis, Integer.MAX_VALUE);
@@ -44,15 +43,17 @@ public abstract class InMemoryRateLimiter<S> implements RateLimiter {
 
     /** @param maxClients most keys to hold state for; {@link Integer#MAX_VALUE} means unlimited */
     protected InMemoryRateLimiter(LongSupplier nowMillis, int maxClients) {
+        this(nowMillis, maxClients == Integer.MAX_VALUE ? null : new ClientCapacity(maxClients));
+    }
+
+    /** @param capacity limit on keys, possibly shared with other limiters; null means unlimited */
+    protected InMemoryRateLimiter(LongSupplier nowMillis, ClientCapacity capacity) {
         this.nowMillis = Objects.requireNonNull(nowMillis, "clock");
-        if (maxClients < 1) {
-            throw new IllegalArgumentException("maxClients must be >= 1");
-        }
-        this.maxClients = maxClients;
+        this.capacity = capacity;
     }
 
     private boolean bounded() {
-        return maxClients != Integer.MAX_VALUE;
+        return capacity != null;
     }
 
     @Override
@@ -60,8 +61,7 @@ public abstract class InMemoryRateLimiter<S> implements RateLimiter {
         Objects.requireNonNull(key, "key");
         RateLimitResult[] result = new RateLimitResult[1];
         states.compute(key, (k, state) -> {
-            if (state == null && bounded() && clients.incrementAndGet() > maxClients) {
-                clients.decrementAndGet();
+            if (state == null && bounded() && !capacity.tryReserve()) {
                 return null; // full: leave the key absent
             }
             long now = nowMillis.getAsLong();
@@ -96,7 +96,7 @@ public abstract class InMemoryRateLimiter<S> implements RateLimiter {
             });
             if (evicted[0]) {
                 if (bounded()) {
-                    clients.decrementAndGet(); // only now that the key is gone, or the map could briefly exceed it
+                    capacity.release(); // only now that the key is gone, or the map could briefly exceed it
                 }
                 removed++;
             }

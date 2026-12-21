@@ -36,24 +36,42 @@ public class ExpiredClientEvictor implements InitializingBean, DisposableBean {
 
     private final List<InMemoryRateLimiter<?>> limiters = new ArrayList<>();
     private final Duration interval;
+    private final List<InMemoryRateLimiter<?>> inMemory;
+    private final List<InMemoryRateLimiter<?>> fallbacks;
     /** Null if there is nothing to evict. */
     private ScheduledExecutorService executor;
 
     public ExpiredClientEvictor(RateLimiter limiter, LocalFallback fallback, Duration interval,
                                 MeterRegistry meterRegistry) {
+        this(limiter instanceof InMemoryRateLimiter<?> inMemory ? List.of(inMemory) : List.of(),
+                fallback.limiter().map(List::<InMemoryRateLimiter<?>>of).orElse(List.of()), interval, meterRegistry);
+    }
+
+    /**
+     * @param inMemory  the in-memory limiters of all policies and groups
+     * @param fallbacks their local fallbacks, if any
+     */
+    public ExpiredClientEvictor(List<InMemoryRateLimiter<?>> inMemory, List<InMemoryRateLimiter<?>> fallbacks,
+                                Duration interval, MeterRegistry meterRegistry) {
         this.interval = interval;
-        if (limiter instanceof InMemoryRateLimiter<?> inMemory) {
-            limiters.add(inMemory);
-            Gauge.builder(METRIC_TRACKED, inMemory, InMemoryRateLimiter::trackedClients)
+        this.inMemory = List.copyOf(inMemory);
+        this.fallbacks = List.copyOf(fallbacks);
+        limiters.addAll(inMemory);
+        limiters.addAll(fallbacks);
+        // One gauge each, summed over all policies and groups: the tags stay as they were. Micrometer holds
+        // a gauge's object weakly: these lists are kept by this bean, and referenced strongly too.
+        if (!inMemory.isEmpty()) {
+            Gauge.builder(METRIC_TRACKED, this.inMemory, ExpiredClientEvictor::tracked)
                     .description("Client records currently held in memory")
+                    .strongReference(true)
                     .register(meterRegistry);
         }
-        fallback.limiter().ifPresent(local -> {
-            limiters.add(local);
-            Gauge.builder(METRIC_FALLBACK_TRACKED, local, InMemoryRateLimiter::trackedClients)
+        if (!fallbacks.isEmpty()) {
+            Gauge.builder(METRIC_FALLBACK_TRACKED, this.fallbacks, ExpiredClientEvictor::tracked)
                     .description("Clients that currently have a local fallback bucket")
+                    .strongReference(true)
                     .register(meterRegistry);
-        });
+        }
     }
 
     @Override
@@ -80,6 +98,10 @@ public class ExpiredClientEvictor implements InitializingBean, DisposableBean {
         if (executor != null) {
             executor.shutdownNow();
         }
+    }
+
+    private static double tracked(List<InMemoryRateLimiter<?>> limiters) {
+        return limiters.stream().mapToInt(InMemoryRateLimiter::trackedClients).sum();
     }
 
     /** Runs one eviction pass; also called directly by tests. */

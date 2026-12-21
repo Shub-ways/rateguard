@@ -26,7 +26,7 @@ single atomic Lua script per request.
 | --- | --- | --- |
 | **Shared quota** | 1,000 concurrent requests from one client, quota 100: **exactly 100 accepted, 900 rejected** | 2 app instances behind nginx, shared Redis, 6 of 6 k6 trials, 0 errors ([evidence](docs/EVIDENCE.md)) |
 | **Performance fix** | Redis-path throughput **+113% to +117%**, p99 latency **−27%** (108 → 79 ms) | One scenario (1 instance + Redis, 50 virtual users), old and new builds alternated in the same session on a 15 W laptop ([case study](docs/CASE-STUDY.md)) |
-| **Tests** | **333 automated tests, 0 skipped** (258 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
+| **Tests** | **418 automated tests, 0 skipped** (343 for RateGuard, 75 for the optional playground) | Includes Testcontainers tests against real Redis; CI fails if any test is skipped |
 
 Every figure links to committed raw data and its method. Numbers come from
 one laptop (i5-1335U, app containers capped at 2 CPUs), so compare ratios,
@@ -124,7 +124,7 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 ## Tests
 
 ```powershell
-mvn clean test     # RateGuard: 88 core + 33 redis + 82 starter + 55 service = 258; playground: 75
+mvn clean test     # RateGuard: 90 core + 33 redis + 165 starter + 55 service = 343; playground: 75
 ./scripts/verify-starter.ps1 -JavaHomes <jdk-21>, <jdk-25>    # one starter jar in the sample application, 16 combinations
 ```
 
