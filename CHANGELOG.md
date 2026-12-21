@@ -2,6 +2,18 @@
 
 ## Unreleased (1.1.0-SNAPSHOT)
 
+- **Route policies and client groups** (`rateguard.policies`, `rateguard.group-limits`,
+  `rateguard.client-identification.groups`): different quotas per route and for groups such as
+  `premium`, whose members are API keys or decided by an application's `ClientGroupResolver`.
+  An application's resolver must run after Spring Security (`rateguard.filter-order`), unless
+  `rateguard.client-identification.allow-group-resolver-before-security=true`.
+  The first matching policy wins; each one is charged at most once per request, also across
+  forwards, includes and differently spelled URLs. Without these settings nothing changes,
+  including Redis keys and metrics. See [docs/STARTER.md](docs/STARTER.md#route-policies-and-client-groups).
+- **`rateguard.redis.local-fallback.max-clients` now bounds all local buckets together**, those of
+  every policy and group. Without policies or groups there is one, as before.
+- **One circuit breaker for all of RateGuard's Redis limiters.** `CircuitBreakerRateLimiter.guard`
+  and `ClientCapacity` are new in `rateguard-core`.
 - **Security fix: protected paths could be reached without being counted.** URLs such as
   `//api/x`, `/a/../api/x` or `/;a/api/x` didn't match `/api/**`, although the servlet
   container resolves them to it. The service's own demo endpoint answered them with 404, but

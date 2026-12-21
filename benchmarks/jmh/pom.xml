@@ -29,6 +29,11 @@
             <artifactId>rateguard-redis</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.portfolio</groupId>
+            <artifactId>rateguard-spring-boot-starter</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.openjdk.jmh</groupId>
             <artifactId>jmh-core</artifactId>
             <version>${jmh.version}</version>

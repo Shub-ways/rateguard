@@ -68,19 +68,28 @@ succeeds.
 | `rateguard.token-bucket.refill-tokens` | `limit` | Tokens added per refill period, continuously |
 | `rateguard.token-bucket.refill-period` | `window` | Refill period |
 | `rateguard.protected-paths` | **required** (the service sets `/api/**`) | Spring path patterns to limit, starting with `/`. Startup fails without any ([how URLs are matched](STARTER.md#protected-paths)) |
-| `rateguard.excluded-paths` | `/actuator/**` | Never limited; wins over `protected-paths` |
+| `rateguard.excluded-paths` | `/actuator/**` | Never limited; wins over `protected-paths` and every policy |
+| `rateguard.policies[i].name` | none | Route policy name: 1–32 of `a-z`, `0-9`, `-`; `default` is reserved ([policies](STARTER.md#route-policies-and-client-groups)) |
+| `rateguard.policies[i].paths` | none | Path patterns of the policy; the first policy with a match decides. They are protected even if `protected-paths` doesn't name them |
+| `rateguard.policies[i].limit` | none, required | Requests per window on these paths, for the group `default` and groups without their own limit |
+| `rateguard.policies[i].window` | `window` | Window of the policy |
+| `rateguard.policies[i].algorithm` | `algorithm` | A token bucket here holds `limit` tokens and gains `limit` per window; `token-bucket.*` doesn't apply |
+| `rateguard.policies[i].group-limits.<group>.limit` / `.window` | the policy's | Quota of a client group on the policy's paths |
+| `rateguard.group-limits.<group>.limit` / `.window` | `limit` / `window` | Quota of a client group on the protected paths that no policy names. Can't be combined with `token-bucket.*` |
 | `rateguard.filter-order` | `-2147483638` | Position of the filter. The default is before Spring Security ([details](STARTER.md#with-spring-security)) |
 | `rateguard.eviction-interval` | `30s` | How often idle in-memory client records are removed |
 | `rateguard.client-identification.mode` | `API_KEY` | `API_KEY` (authenticated) or `IP` (demos) |
 | `rateguard.client-identification.api-key-header` | `X-API-Key` | Header carrying the key |
-| `rateguard.client-identification.api-keys` | empty (the service uses `${RATEGUARD_API_KEYS:}`) | Comma-separated valid keys; `API_KEY` mode refuses to start without any |
+| `rateguard.client-identification.api-keys` | empty (the service uses `${RATEGUARD_API_KEYS:}`) | Comma-separated valid keys of the group `default`; `API_KEY` mode refuses to start without any key |
+| `rateguard.client-identification.groups.<group>.api-keys` | none | Keys of a client group (e.g. `premium`). Also valid keys; each key in one group only. `API_KEY` mode only |
+| `rateguard.client-identification.allow-group-resolver-before-security` | `false` | Lets an application's own `ClientGroupResolver` run before Spring Security, where nobody is authenticated yet. Without it, startup fails in that case. Only for resolvers that trust nothing a client can choose ([details](STARTER.md#route-policies-and-client-groups)) |
 | `rateguard.redis.key-prefix` | `rateguard` | Namespace for all Redis keys |
 | `rateguard.redis.failure-mode` | `FAIL_CLOSED` | `FAIL_CLOSED` (503 while Redis is down), `FAIL_OPEN` (requests pass, unlimited) or `LOCAL_FALLBACK` (each instance limits on its own, [approximate](DISTRIBUTED.md#local-fallback)) |
 | `rateguard.redis.circuit-breaker.enabled` | `true` | `false`: every request tries Redis, even during an outage |
 | `rateguard.redis.circuit-breaker.failure-threshold` | `5` | Consecutive failures after which Redis is left alone ([details](DISTRIBUTED.md#circuit-breaker)) |
 | `rateguard.redis.circuit-breaker.recovery-interval` | `1s` | Time between probes while it is |
 | `rateguard.redis.local-fallback.instances` | `1` | Number of app instances. Each enforces this fraction of the quota. **Left at 1, N instances allow up to N times the limit during an outage.** Compose sets 2 |
-| `rateguard.redis.local-fallback.max-clients` | `10000` | Most clients one instance limits locally; further ones get 503. Must be at least the number of API keys |
+| `rateguard.redis.local-fallback.max-clients` | `10000` | Most local buckets one instance holds, for all policies and groups together; further clients get 503. Must be at least the number of API keys times the number of policies (named ones + 1) |
 | `rateguard.redis.unavailable-retry-after` | `5s` | `Retry-After` sent with the 503 |
 | `rateguard.redis.command-timeout` / `connect-timeout` | `500ms` / `500ms` | Upper bound on how long a request waits for Redis before the failure mode applies. The service takes them from `spring.data.redis.timeout` / `connect-timeout` |
 | `rateguard.redis.time-source` | `REDIS_SERVER` | `REDIS_SERVER` (Redis `TIME`, the same clock for all instances) or `APPLICATION` (tests) |
@@ -100,12 +109,13 @@ Settings of the optional web page: [PLAYGROUND.md](PLAYGROUND.md).
 | Endpoint / metric | Purpose |
 | --- | --- |
 | `/actuator/health`, `/health/liveness`, `/health/readiness` | Probes, never rate limited |
-| `rateguard.requests{algorithm, outcome}` | Counter. `outcome` is `allowed`, `rejected` (decided by the configured backend), `local_allowed`, `local_rejected` (decided by the local fallback), `fail_open`, `fail_closed` or `unauthenticated` |
+| `rateguard.requests{algorithm, outcome}` | Counter. With policies or groups configured, also tagged `policy` and `group` (names from the configuration; `none` for unidentified clients). `outcome` is `allowed`, `rejected` (decided by the configured backend), `local_allowed`, `local_rejected` (decided by the local fallback), `fail_open`, `fail_closed` or `unauthenticated` |
 | `rateguard.circuit.state{state}` | 1 for the circuit breaker's current state (`closed`, `open`, `half_open`), 0 for the others |
 | `rateguard.circuit.transitions{to}` | Counter of state changes |
 | `rateguard.circuit.skipped` | Counter of decisions for which Redis was not called |
 | `rateguard.fallback.clients` | Gauge of clients with a local bucket (`LOCAL_FALLBACK` only) |
-| `rateguard.decision{algorithm}` | Timer around `RateLimiter.tryAcquire`. Includes calls skipped by the circuit breaker, so it gets very short during an outage |
+| `rateguard.groups.unknown` | Counter of requests whose `ClientGroupResolver` named a group without a quota; they got the default quota |
+| `rateguard.decision{algorithm}` | Timer (with policies or groups also tagged `policy`) around `RateLimiter.tryAcquire`. Includes calls skipped by the circuit breaker, so it gets very short during an outage |
 | `rateguard.clients.tracked` | Gauge of in-memory client records |
 | `rateguard.backend.available` | 1 if the last decision reached the backend, otherwise 0 |
 

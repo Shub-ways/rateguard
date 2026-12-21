@@ -148,4 +148,25 @@ class BoundedClientsTest {
     void refusesAnInvalidMaximum() {
         assertThrows(IllegalArgumentException.class, () -> limiter(0));
     }
+
+    @Test
+    void limitersSharingACapacityAreBoundedTogetherAndEvictionFreesRoomForAllOfThem() {
+        ClientCapacity shared = new ClientCapacity(3);
+        TokenBucketRateLimiter first = new TokenBucketRateLimiter(1, 1, Duration.ofSeconds(1), clock, shared);
+        TokenBucketRateLimiter second = new TokenBucketRateLimiter(5, 5, Duration.ofSeconds(1), clock, shared);
+        assertTrue(first.allowRequest("a"));
+        assertTrue(second.allowRequest("a"), "the same client in another limiter takes a place of its own");
+        assertTrue(second.allowRequest("b"));
+        assertEquals(3, shared.used());
+        assertThrows(RateLimiterUnavailableException.class, () -> first.tryAcquire("c"));
+        assertThrows(RateLimiterUnavailableException.class, () -> second.tryAcquire("c"));
+        assertFalse(first.allowRequest("a"), "existing clients keep their state");
+
+        clock.advance(1_000);
+        assertEquals(1, first.evictExpired());
+        assertEquals(2, shared.used());
+        assertTrue(second.allowRequest("c"), "room freed in one limiter is usable by the other");
+        assertEquals(3, shared.max());
+        assertThrows(IllegalArgumentException.class, () -> new ClientCapacity(0));
+    }
 }

@@ -1,5 +1,7 @@
 package com.portfolio.ratelimiter.spring;
 
+import com.portfolio.ratelimiter.core.Algorithm;
+import com.portfolio.ratelimiter.core.RateLimitPolicy;
 import com.portfolio.ratelimiter.core.RateLimiter;
 import com.portfolio.ratelimiter.redis.RedisFixedWindowRateLimiter;
 import com.portfolio.ratelimiter.redis.RedisSlidingWindowLogRateLimiter;
@@ -38,31 +40,46 @@ class RateGuardRedisConfiguration {
         return new RateGuardRedisConnection(lettuce, properties.redis(), customizers.orderedStream().toList());
     }
 
+    /** The default policy's limiter for the group default, with the keys RateGuard used before policies existed. */
     @Bean
     RateLimiter rateGuardRateLimiter(RateGuardProperties properties, RateGuardClock clock,
                                      RateGuardRedisConnection connection) {
-        return limiter(properties, clock.clock(), connection.template());
+        return limiter(properties.algorithm(), RateLimiterFactory.policy(properties), TokenBucketSettings.of(properties),
+                properties.redis().keyPrefix(), time(properties, clock.clock()), connection.template());
     }
 
-    private static RateLimiter limiter(RateGuardProperties properties, Clock clock, StringRedisTemplate redis) {
-        RateGuardProperties.Redis config = properties.redis();
-        RedisTime time = switch (config.timeSource()) {
+    /**
+     * The limiters of all other quotas. Their keys have a namespace per policy and group,
+     * {@code <prefix>:p:<policy>:<group>:<algorithm and limits>:{<client>}}, which can't be the same as each
+     * other's or as the default quota's ({@code <prefix>:fw:...}, {@code :tb:}, {@code :swl:}): names contain
+     * no ":" and no algorithm is called "p".
+     */
+    @Bean
+    RateGuardPolicies.QuotaLimiters rateGuardRedisQuotaLimiters(RateGuardProperties properties, RateGuardClock clock,
+                                                               RateGuardRedisConnection connection) {
+        RedisTime time = time(properties, clock.clock());
+        String prefix = properties.redis().keyPrefix();
+        return (policy, group, algorithm, quota) -> limiter(algorithm, quota,
+                new TokenBucketSettings(quota.limit(), quota.limit(), quota.window()),
+                prefix + ":p:" + policy + ":" + group, time, connection.template());
+    }
+
+    private static RedisTime time(RateGuardProperties properties, Clock clock) {
+        return switch (properties.redis().timeSource()) {
             case REDIS_SERVER -> RedisTime.server();
             case APPLICATION -> RedisTime.application(clock);
         };
-        return switch (properties.algorithm()) {
-            case FIXED_WINDOW ->
-                    new RedisFixedWindowRateLimiter(redis, RateLimiterFactory.policy(properties), config.keyPrefix(), time);
-            case SLIDING_WINDOW_LOG ->
-                    new RedisSlidingWindowLogRateLimiter(redis, RateLimiterFactory.policy(properties),
-                            config.keyPrefix(), time);
-            case TOKEN_BUCKET -> {
-                TokenBucketSettings tb = TokenBucketSettings.of(properties);
-                yield new RedisTokenBucketRateLimiter(redis, tb.capacity(), tb.refillTokens(), tb.refillPeriod(),
-                        config.keyPrefix(), time);
-            }
+    }
+
+    private static RateLimiter limiter(Algorithm algorithm, RateLimitPolicy policy, TokenBucketSettings tb,
+                                       String keyPrefix, RedisTime time, StringRedisTemplate redis) {
+        return switch (algorithm) {
+            case FIXED_WINDOW -> new RedisFixedWindowRateLimiter(redis, policy, keyPrefix, time);
+            case SLIDING_WINDOW_LOG -> new RedisSlidingWindowLogRateLimiter(redis, policy, keyPrefix, time);
+            case TOKEN_BUCKET -> new RedisTokenBucketRateLimiter(redis, tb.capacity(), tb.refillTokens(),
+                    tb.refillPeriod(), keyPrefix, time);
             case SLIDING_WINDOW_COUNTER -> throw new IllegalArgumentException(
-                    "rateguard.algorithm=" + properties.algorithm() + " is not supported with rateguard.backend=REDIS;"
+                    "rateguard.algorithm=" + algorithm + " is not supported with rateguard.backend=REDIS;"
                             + " supported: FIXED_WINDOW, SLIDING_WINDOW_LOG, TOKEN_BUCKET");
         };
     }

@@ -66,4 +66,26 @@ class OrdersRedisTest {
             assertThat(orders.get("/api/orders").headers().firstValue("X-RateGuard-Enforcement")).hasValue("local");
         }
     }
+
+    /** Each policy and group has its own quota, shared by both instances; the default quota keeps its 1.1.0 key. */
+    @Test
+    void routePoliciesAndGroupsAreSharedByAllInstances() throws Exception {
+        String[] settings = PoliciesTest.SETTINGS.toArray(String[]::new);
+        try (Orders a = start(settings); Orders b = start(settings)) {
+            assertThat(a.statuses(1, "/api/orders/export", "X-API-Key", "free-1")).containsExactly(200);
+            assertThat(b.statuses(1, "/api/orders/export", "X-API-Key", "free-1")).containsExactly(429);
+            assertThat(b.statuses(2, "/api/orders/export", "X-API-Key", "premium-1")).containsExactly(200, 200);
+            assertThat(a.statuses(2, "/api/orders/export", "X-API-Key", "premium-1")).containsExactly(200, 429);
+            assertThat(a.statuses(2, "/api/orders", "X-API-Key", "free-1")).containsExactly(200, 200);
+            assertThat(b.statuses(2, "/api/orders", "X-API-Key", "free-1")).containsExactly(200, 429);
+            List<String> keys = redis.execInContainer("redis-cli", "--scan", "--pattern", "rateguard:*").getStdout()
+                    .strip().lines().sorted().toList();
+            assertThat(keys).hasSize(3);
+            assertThat(keys.get(0)).startsWith("rateguard:fw:3:60000:{key:");
+            assertThat(keys.get(1)).startsWith("rateguard:p:export:default:fw:1:86400000:{key:");
+            assertThat(keys.get(2)).startsWith("rateguard:p:export:premium:fw:3:86400000:{key:");
+            System.out.printf("EVIDENCE Spring Boot %s, Java %s, Redis, 2 instances, policies: export 1 / premium 3"
+                    + " shared, keys %d%n", SpringBootVersion.getVersion(), Runtime.version(), keys.size());
+        }
+    }
 }

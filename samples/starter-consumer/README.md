@@ -20,6 +20,7 @@ fourth 429. `/about` is not protected.
 | --- | --- |
 | Off | `java -jar target/orders-1.0.0.jar --rateguard.enabled=false` |
 | Overridden: one quota per `X-Tenant` header | `... --spring.profiles.active=per-tenant` |
+| A stricter quota for `/api/orders/export`, more for premium keys | Settings in `PoliciesTest.SETTINGS`; [route policies](../../docs/STARTER.md#route-policies-and-client-groups) |
 | One quota for several instances | `mvn -Predis package`, then `... --rateguard.backend=REDIS` with a Redis on localhost:6379 |
 | Tests | `mvn test`, and with Docker `mvn -Predis test` |
 | Another Spring Boot version | `mvn test "-Dspring-boot.version=4.2.1"` |

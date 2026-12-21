@@ -50,7 +50,14 @@ public final class TokenBucketRateLimiter extends InMemoryRateLimiter<TokenBucke
     /** @param maxClients most clients to hold a bucket for, see {@link InMemoryRateLimiter} */
     public TokenBucketRateLimiter(long capacity, long refillTokens, Duration refillPeriod, Clock clock,
                                   int maxClients) {
-        super(millisOf(clock), maxClients);
+        this(capacity, refillTokens, refillPeriod, clock,
+                maxClients == Integer.MAX_VALUE ? null : new ClientCapacity(maxClients));
+    }
+
+    /** @param clients limit on clients, possibly shared with other limiters; null means unlimited */
+    public TokenBucketRateLimiter(long capacity, long refillTokens, Duration refillPeriod, Clock clock,
+                                  ClientCapacity clients) {
+        super(millisOf(clock), clients);
         Objects.requireNonNull(refillPeriod, "refillPeriod");
         if (capacity <= 0) {
             throw new IllegalArgumentException("capacity must be > 0");

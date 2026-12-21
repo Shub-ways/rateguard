@@ -39,6 +39,10 @@ import java.util.function.LongSupplier;
  * add to a later failure count. While healthy, the only cost is a few volatile reads and one
  * atomic increment per call.
  *
+ * <h2>Several limiters, one backend</h2>
+ * {@link #guard} puts further limiters of the same backend behind this breaker. All of them then count
+ * towards the same failures and are cut off together, so an outage is detected once, not once per limiter.
+ *
  * <p>The delegate must return or throw eventually: a probe that never ends would keep the circuit
  * half-open. The Redis limiters are bounded by their command timeout.
  */
@@ -104,15 +108,29 @@ public final class CircuitBreakerRateLimiter implements RateLimiter {
      */
     @Override
     public RateLimitResult tryAcquire(String key) {
+        return acquire(delegate, key);
+    }
+
+    /**
+     * A limiter that asks {@code other} behind this breaker: its calls and failures count together with
+     * those of every other limiter guarded here, and it is cut off whenever the circuit is open.
+     * {@code other} must use the same backend as the delegate.
+     */
+    public RateLimiter guard(RateLimiter other) {
+        Objects.requireNonNull(other, "other");
+        return key -> acquire(other, key);
+    }
+
+    private RateLimitResult acquire(RateLimiter limiter, String key) {
         Objects.requireNonNull(key, "key");
         Phase phase = current.get();
         if (phase.state == State.CLOSED) {
-            return contacted ? callWhileClosed(key, phase) : callBeforeFirstContact(key, phase);
+            return contacted ? callWhileClosed(limiter, key, phase) : callBeforeFirstContact(limiter, key, phase);
         }
         if (phase.state == State.OPEN && nanoTime.getAsLong() - phase.sinceNanos >= recoveryNanos) {
             Phase probing = new Phase(State.HALF_OPEN, nanoTime.getAsLong());
             if (current.compareAndSet(phase, probing)) {
-                return probe(key, probing);
+                return probe(limiter, key, probing);
             }
         }
         throw shortCircuit();
@@ -123,26 +141,26 @@ public final class CircuitBreakerRateLimiter implements RateLimiter {
         return new CircuitOpenException();
     }
 
-    private RateLimitResult callBeforeFirstContact(String key, Phase phase) {
+    private RateLimitResult callBeforeFirstContact(RateLimiter limiter, String key, Phase phase) {
         firstContact.lock();
         try {
             if (current.get() != phase) {
                 throw shortCircuit(); // the circuit opened while this request was waiting
             }
             if (!contacted) {
-                return callWhileClosed(key, phase);
+                return callWhileClosed(limiter, key, phase);
             }
         } finally {
             firstContact.unlock();
         }
-        return callWhileClosed(key, phase);
+        return callWhileClosed(limiter, key, phase);
     }
 
-    private RateLimitResult callWhileClosed(String key, Phase phase) {
+    private RateLimitResult callWhileClosed(RateLimiter limiter, String key, Phase phase) {
         long decisionsBefore = phase.decisions.get();
         RateLimitResult result;
         try {
-            result = delegate.tryAcquire(key);
+            result = limiter.tryAcquire(key);
         } catch (RateLimiterUnavailableException e) {
             if (phase.decisions.get() == decisionsBefore
                     && phase.consecutiveFailures.incrementAndGet() >= failureThreshold) {
@@ -158,11 +176,11 @@ public final class CircuitBreakerRateLimiter implements RateLimiter {
         return result;
     }
 
-    private RateLimitResult probe(String key, Phase probing) {
+    private RateLimitResult probe(RateLimiter limiter, String key, Phase probing) {
         State next = State.OPEN; // also if the delegate throws something unexpected: never stay half-open
         try {
             listener.onTransition(State.OPEN, State.HALF_OPEN);
-            RateLimitResult result = delegate.tryAcquire(key);
+            RateLimitResult result = limiter.tryAcquire(key);
             contacted = true;
             next = State.CLOSED;
             return result;

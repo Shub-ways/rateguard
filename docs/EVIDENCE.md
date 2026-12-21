@@ -277,3 +277,25 @@ performance was measured.
 | The tests catch the bugs they target: 24 of 24 planted bugs, 1 after a test was added for it | Verified (mutation check) | manual run |
 | Redis over TLS with a private certificate from the host's SSL bundle; without the bundle the connection is refused | Verified | `HostRedisTest` |
 | Compose stack with default settings: 5 of 12 accepted across both instances; 22 of 22 playground checks | Measured | `scripts/verify-shared-quota.ps1`, `scripts/verify-playground.ps1 -Faults` |
+
+## Route policies and client groups (2026-12-21)
+
+Environment: the same laptop, Docker Desktop, Temurin 21.0.13 and 25.0.5. Uncommitted
+working tree on top of `e93a988`.
+
+| Fact | Type | Source |
+| --- | --- | --- |
+| Full suite: **418 run, 0 failures, 0 skipped** (90 core + 33 redis + 165 starter + 55 service + 75 playground), 85 of them new | Verified | `mvn clean test` |
+| Without policies, the Redis key, the headers and the metric tags are those of 1.0 (key compared with `RedisFixedWindowRateLimiter.redisKey`); policies and groups get keys of their own (`<prefix>:p:<policy>:<group>:...`) | Verified | `PolicyRedisTest`, `OrdersRedisTest` |
+| 16 of 16 URL spellings that reach a strict endpoint are limited by its policy; forwards, includes, async and error dispatches from a lenient route and a filter registered three times charge each policy at most once per request | Verified | `PolicyHttpTest` |
+| Before the fix, with several policies, a forward from a lenient route reached a strict one without its policy being checked (Spring's `OncePerRequestFilter` skips nested dispatches) | Verified (planted bug) | `PolicyHttpTest` |
+| Group headers, cookies and query parameters don't change the quota; an unknown group gets the default quota, is counted, and is logged without its name | Verified | `PolicyHttpTest`, `PoliciesTest` |
+| Two instances share policy and group quotas through Redis; one circuit breaker for all of them; FAIL_OPEN and LOCAL_FALLBACK per policy and group; local fallback state bounded by one shared `max-clients` | Verified | `PolicyRedisTest` |
+| The tests catch the bugs they target: 25 of 25 planted bugs, 2 after a test was added for them | Verified (mutation check) | manual run in copies of the project |
+| Choosing the policies for one request, selecting for each reading: 0.82 to 0.91 µs when the first policy matches (0, 8 or 64 policies), 21.3 µs when the last of 64 matches | Measured (JMH) | `benchmarks/results/policy-selection/20261221-120510` |
+| Selecting once if both readings are the same plain text: half the allocation in every session (e.g. 11,296 to 5,672 B per call with 64 policies); time not reproducible on this laptop (the same code varied up to 6 times between sessions; in 2 of 5 the new path was slower) | Measured (JMH) | `benchmarks/results/policy-selection/20261221-145031` |
+| Selecting once gives the same policies as selecting twice for over 5,000 generated paths and pairs (escapes, path parameters, dot and empty segments); the same text with `%` or `;` is still selected twice | Verified | `PolicySelectionTest`; 3 of 3 planted bugs caught |
+| An application's `ClientGroupResolver` before Spring Security fails startup unless explicitly allowed; after it, or with RateGuard's own API-key groups, startup succeeds | Verified | `PolicyConfigurationTest`; 2 of 2 planted bugs caught |
+| One starter jar (same SHA-256) in the independent sample application: 16 of 16 combinations of Spring Boot 4.0.11, 4.1.3, 4.1.4, 4.2.1, Java 21 and 25, in memory and with Redis; 360 tests run, 0 failed, 0 skipped | Verified | `scripts/verify-starter.ps1` |
+| The sample application's tests used the system clock with windows that start on whole clock minutes, so a scenario that crossed one got a fresh quota half-way (`InternalDispatchTest`: 1 failure in 248 executions under parallel load). With a clock that jumps 20 s per read, 24 of the 32 `InternalDispatchTest` tests and 2 of the 6 `OrdersTest` tests fail. With RateGuard's clock stopped (`StoppedClock`, checked in each test), 24 of 24 repeated runs across all 8 Spring Boot and Java combinations passed (1,008 tests, 0 failed, 0 skipped) | Verified | `OrdersTest`, `InternalDispatchTest`, `PoliciesTest` |
+| Compose stack with default settings (no policies): 5 of 12 accepted across both instances; 22 of 22 playground checks | Measured | `scripts/verify-shared-quota.ps1`, `scripts/verify-playground.ps1 -Faults` |

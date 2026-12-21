@@ -1,0 +1,10 @@
+{
+    "started":  "2026-12-21T14:50:31.9282714+05:30",
+    "gitCommit":  "e93a98878dabd6b195e229ba0bff95a2b9b90966",
+    "gitDirty":  true,
+    "note":  "Milestone 5 working tree, uncommitted, with the selection shortcut; selectBothReadings is the earlier code path, applicable the current one",
+    "java":  "openjdk version \"25.0.5.1\" 2026-11-17 LTS",
+    "os":  "Windows-10-10.0.26300-SP0",
+    "cpuCount":  12,
+    "benchmark":  "PolicySelectionBenchmark, defaults: 3x2s warm-up, 5x2s measurement, 2 forks, AverageTime ns/op"
+}

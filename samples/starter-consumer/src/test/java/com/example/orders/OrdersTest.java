@@ -3,17 +3,34 @@ package com.example.orders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.portfolio.ratelimiter.spring.RateGuardClock;
 import com.portfolio.ratelimiter.spring.RateLimitFilter;
 import java.net.http.HttpResponse;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringBootVersion;
 
-/** What an application gets from the dependency and a few lines of application.yml. */
+/**
+ * What an application gets from the dependency and a few lines of application.yml. Tests that count requests stop
+ * RateGuard's clock ({@link StoppedClock}), so that their window can't end half-way.
+ */
 class OrdersTest {
+
+    private static Orders start(String... settings) {
+        Orders orders = Orders.start(List.of(StoppedClock.class), settings);
+        try {
+            assertThat(orders.context().getBean(RateGuardClock.class).clock().instant()).as("RateGuard's clock")
+                    .isEqualTo(StoppedClock.NOW);
+        } catch (AssertionError e) {
+            orders.close();
+            throw e;
+        }
+        return orders;
+    }
 
     @Test
     void threeRequestsPassAndTheFourthIsRejected() throws Exception {
-        try (Orders orders = Orders.start()) {
+        try (Orders orders = start()) {
             for (int remaining = 2; remaining >= 0; remaining--) {
                 HttpResponse<String> allowed = orders.get("/api/orders");
                 assertThat(allowed.statusCode()).isEqualTo(200);
@@ -41,7 +58,7 @@ class OrdersTest {
 
     @Test
     void theClientIdentifierCanBeReplaced() throws Exception {
-        try (Orders orders = Orders.start("--spring.profiles.active=per-tenant")) {
+        try (Orders orders = start("--spring.profiles.active=per-tenant")) {
             assertThat(orders.statuses(4, "/api/orders", "X-Tenant", "a")).containsExactly(200, 200, 200, 429);
             assertThat(orders.statuses(1, "/api/orders", "X-Tenant", "b")).containsExactly(200);
             assertThat(orders.get("/api/orders").body()).contains("missing_tenant");
