@@ -2,6 +2,33 @@
 
 ## Unreleased (1.1.0-SNAPSHOT)
 
+> **Security:** 1.0.0 has two known issues that can let requests reach protected paths
+> without RateGuard's API-key identification and quota enforcement. They are fixed here but not yet in a stable release.
+> Affected setups and workarounds: [SECURITY.md](SECURITY.md#known-issues-in-100).
+
+### Upgrading from 1.0.0 (draft for 1.1.0)
+
+Upgrade to get the security fixes. These changes can break a 1.0.0 setup:
+
+- **`rateguard.protected-paths` is required.** It no longer defaults to `/api/**`; an empty
+  list stops the startup. The bundled service sets it in `application.yml`.
+- **Startup is stricter.** Unknown `rateguard.*` properties, an empty `rateguard.enabled`, and
+  excluded paths that cover a whole protected pattern stop the startup instead of being ignored.
+- **Requests are checked on every dispatch.** Includes, asynchronous dispatches and error-page or
+  exception-handler forwards to protected paths now need a valid API key and count against the
+  quota, once per request. Code that relied on reaching them unchecked will now see 401 or 429.
+- **Java packages moved** from `com.portfolio.ratelimiter.service.config`, `.identity` and
+  `.web.RateLimitFilter` to `com.portfolio.ratelimiter.spring`.
+- **`rateguard.enabled=false`** creates no RateGuard beans at all, instead of a disabled filter.
+- **RateGuard uses its own Redis connection** and no longer changes the application's.
+- **Rebuild with `clean`** once: an old `rateguard-service-1.0.0.jar` in `target/` makes
+  `docker compose build` fail.
+
+Unchanged: the Redis keys of the 1.0.0 algorithms, the status codes and `X-RateLimit-*` /
+`Retry-After` headers, and the defaults `FAIL_CLOSED` and `API_KEY`.
+
+### Changes
+
 - **Route policies and client groups** (`rateguard.policies`, `rateguard.group-limits`,
   `rateguard.client-identification.groups`): different quotas per route and for groups such as
   `premium`, whose members are API keys or decided by an application's `ClientGroupResolver`.
@@ -14,14 +41,17 @@
   every policy and group. Without policies or groups there is one, as before.
 - **One circuit breaker for all of RateGuard's Redis limiters.** `CircuitBreakerRateLimiter.guard`
   and `ClientCapacity` are new in `rateguard-core`.
-- **Security fix: protected paths could be reached without being counted.** URLs such as
-  `//api/x`, `/a/../api/x` or `/;a/api/x` didn't match `/api/**`, although the servlet
-  container resolves them to it. The service's own demo endpoint answered them with 404, but
-  servlets below a protected path, and Spring MVC with its older Ant path matcher, were reachable
-  without limit. v1.0.0 is affected.
-- **Security fix: internal dispatches.** An unprotected endpoint that reached a protected path by an
-  asynchronous dispatch, an include, a forward from an exception handler or a forward from an error
-  page was not counted. Plain forwards already were. Each request is still counted once.
+- **Security fix: protected paths reachable through non-canonical URL spellings** (`495629e`).
+  Spellings that the servlet container normalises (repeated slashes, dot segments, path
+  parameters) weren't recognised as protected. Such requests bypassed RateGuard's API-key
+  identification and quota enforcement. The service's own demo
+  endpoint answered them with 404, but servlets below a protected path, and Spring MVC with its
+  older Ant path matcher, were reachable. v1.0.0 is affected. See [SECURITY.md](SECURITY.md).
+- **Security fix: internal dispatches** (`495629e`). An unprotected endpoint that reached a
+  protected path by an asynchronous dispatch, an include, a forward from an exception handler or a
+  forward made by an error page bypassed RateGuard's API-key identification and quota
+  enforcement. Plain forwards
+  already were. Each request is still counted once. v1.0.0 is affected.
 - **Stricter startup:** unknown `rateguard.*` names in configuration files, an empty
   `rateguard.enabled`, and exclusions that cover a whole protected pattern stop the startup.
 - **Spring Boot starter** (`rateguard-spring-boot-starter`): the service's filter and

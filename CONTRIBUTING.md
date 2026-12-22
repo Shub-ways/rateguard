@@ -28,5 +28,5 @@ pull requests are welcome.
 ## Reporting problems
 
 Open an issue with steps to reproduce, the expected and actual behaviour,
-and your JDK and Docker versions. For security issues, see
-[Security considerations](docs/CONFIGURATION.md#security-considerations).
+and your JDK and Docker versions. Don't report security issues in a public
+issue: follow [SECURITY.md](SECURITY.md).
