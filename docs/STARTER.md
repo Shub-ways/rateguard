@@ -159,7 +159,9 @@ One starter jar, built against Spring Boot 4.1.3, in the sample application:
 | 4.1.4 | in memory, Redis | in memory, Redis |
 | 4.2.1 | in memory, Redis | in memory, Redis |
 
-Reproduce it with `scripts/verify-starter.ps1`; CI runs it on every change. Other
+Reproduce it with `scripts/verify-starter.ps1`; CI runs it on every change. A combination
+passes only if Maven, every test JVM and the application report the intended Java and Spring
+Boot versions and the expected test classes ran with nothing skipped. Other
 versions are untested. **Not supported:** Spring Boot 3 (other package names),
 WebFlux (startup fails with a message), Jedis, and a fixed master/replica list.
 Redis Cluster and Sentinel settings are passed on but have not been tried against

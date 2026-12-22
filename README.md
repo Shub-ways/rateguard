@@ -131,7 +131,7 @@ and metrics: [CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ```powershell
 mvn clean test     # RateGuard: 90 core + 33 redis + 165 starter + 55 service = 343; playground: 75
-./scripts/verify-starter.ps1 -JavaHomes <jdk-21>, <jdk-25>    # one starter jar in the sample application, 16 combinations
+./scripts/verify-starter.ps1 -JavaHomes <jdk-21>, <jdk-25> -JavaVersions 21, 25    # one starter jar in the sample application, 16 combinations
 ```
 
 - **Core:** contract tests run against all 4 algorithms, including exact
