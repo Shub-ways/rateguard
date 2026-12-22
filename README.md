@@ -18,7 +18,13 @@ single atomic Lua script per request.
 [Benchmarks](docs/BENCHMARKS.md) ·
 [Configuration](docs/CONFIGURATION.md) ·
 [Playground](docs/PLAYGROUND.md) ·
-[Demo script](docs/DEMO.md)
+[Demo script](docs/DEMO.md) ·
+[Security](SECURITY.md)
+
+> **Security notice:** v1.0.0 has two known issues that can let requests reach protected
+> paths without RateGuard's API-key and quota checks in some setups. The released service with its default
+> configuration is not affected. The fixes are on `main` but not yet in a stable release. See
+> [SECURITY.md](SECURITY.md#known-issues-in-100).
 
 ## Verified results
 
@@ -175,6 +181,7 @@ This is a portfolio project:
 - **Benchmarks** come from a laptop.
 
 Security notes: [CONFIGURATION.md § Security considerations](docs/CONFIGURATION.md#security-considerations).
+Reporting and known issues: [SECURITY.md](SECURITY.md).
 Release notes: [CHANGELOG.md](CHANGELOG.md).
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 

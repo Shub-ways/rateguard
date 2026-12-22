@@ -162,5 +162,5 @@ reusing it.
 - **Quota resets:** the Compose Redis has no persistence, so restarting
   Redis resets every quota.
 
-To report a vulnerability, open a GitHub issue without exploit details and
-ask for a private contact.
+To report a vulnerability, follow [SECURITY.md](../SECURITY.md). Known issues
+in 1.0.0 are listed there too.
