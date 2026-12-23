@@ -62,8 +62,8 @@ Unchanged: the Redis keys of the 1.0.0 algorithms, the status codes and `X-RateL
   shown without RateGuard's API-key identification and quota enforcement to any request that
   ended in that error. It is now checked like a forward to the path, and charged at most once per
   request. Only an error dispatch that Spring MVC serves with an `ErrorController` is exempt,
-  decided by the handler, not by the configured path. v1.0.0 and `main` up to `6f8ca88` are
-  affected. See [SECURITY.md](SECURITY.md).
+  decided by the handler, not by the configured path. Fixed by `0a3f76f` (merged as `4d23277`,
+  PR #14). v1.0.0 and `main` before `4d23277` are affected. See [SECURITY.md](SECURITY.md).
 - **Stricter startup:** unknown `rateguard.*` names in configuration files, an empty
   `rateguard.enabled`, and exclusions that cover a whole protected pattern stop the startup.
 - **Spring Boot starter** (`rateguard-spring-boot-starter`): the service's filter and
@@ -107,9 +107,13 @@ Unchanged: the Redis keys of the 1.0.0 algorithms, the status codes and `X-RateL
   [docs/PLAYGROUND.md](docs/PLAYGROUND.md).
 - **Compose:** the host port can be changed with `RATEGUARD_PORT` (default
   still 8080).
-- **Tests:** 75 new playground tests and 25 for the Redis sliding-window log.
-  One old case, which expected that algorithm to be refused, was removed.
-  46 more for outages.
+- **Tests:** the full suite grew from 128 tests in 1.0.0 to 436 (90 core, 33 redis,
+  183 starter, 55 service, 75 playground), with 0 skipped; CI fails on any skip. New
+  tests cover the starter, route policies and client groups, the three security fixes,
+  Redis outages (46), the Redis sliding-window log (25) and the playground (75). One
+  old case, which expected the Redis sliding-window log to be refused, was removed. CI
+  also runs the libraries on Java 21 (306 tests) and the starter in an independent
+  application with Spring Boot 4.0.11, 4.1.3, 4.1.4 and 4.2.1 on Java 21 and 25.
 
 ## v1.0.0 (2026-11-27)
 

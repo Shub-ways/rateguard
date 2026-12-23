@@ -7,7 +7,7 @@ pull requests are welcome.
 
 - JDK 25, Maven 3.9+, and Docker. The Testcontainers suites need Docker;
   without it they skip themselves.
-- `mvn clean test` should report 418 tests (343 RateGuard, 75
+- `mvn clean test` should report 436 tests (361 RateGuard, 75
   playground), 0 failures, 0 skipped.
 - If you change the scripts that check test reports, run their self-tests
   (Python 3 and PowerShell, no Maven or Docker needed); CI runs them first:

@@ -280,8 +280,8 @@ performance was measured.
 
 ## Route policies and client groups (2026-12-21)
 
-Environment: the same laptop, Docker Desktop, Temurin 21.0.13 and 25.0.5. Uncommitted
-working tree on top of `e93a988`.
+Environment: the same laptop, Docker Desktop, Temurin 21.0.13 and 25.0.5. Verified on
+the changes on top of `e93a988` before they were committed as `9aa3202` (merged as `208ea9f`, PR #10).
 
 | Fact | Type | Source |
 | --- | --- | --- |
@@ -303,7 +303,7 @@ working tree on top of `e93a988`.
 ## Error pages at protected paths (2026-12-23)
 
 Environment: the same laptop, Docker Desktop, Temurin 21.0.13 and 25.0.5, embedded Tomcat.
-Uncommitted working tree on top of `206d777`. "Before" is `6f8ca88` with only the new tests added; `206d777` changes
+Verified on the changes on top of `206d777` before they were committed as `0a3f76f` (merged as `4d23277`, PR #14). "Before" is `6f8ca88` with only the new tests added; `206d777` changes
 only a test (`HostRedisTest`), not the code under test.
 
 | Fact | Type | Source |
