@@ -64,10 +64,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <ul>
  *   <li>The URL as sent and as the servlet container resolved it select different policies (an unusual
  *       spelling). Both are checked, in policy order, and the request goes on only if both allow it.</li>
- *   <li>Forwards, includes and asynchronous dispatches lead to a path of another policy. That one is checked
- *       too, so an endpoint with a generous quota is no way around a strict one; and an unprotected endpoint
- *       is no way around any.</li>
+ *   <li>Forwards, includes, asynchronous dispatches and error pages lead to a path of another policy. That one is
+ *       checked too, so an endpoint with a generous quota is no way around a strict one; and an unprotected
+ *       endpoint, or an error it causes, is no way around any.</li>
  * </ul>
+ * Only the framework's error handler (Spring Boot's error controller) is shown without a check when it renders an
+ * error, whatever its path: see {@link #shouldNotFilter(HttpServletRequest)}.
  * The checks of several policies are not atomic together: if a later one refuses, the quota that earlier ones
  * granted stays used, for this client only. Register the filter for all dispatcher types, as Spring Boot does
  * by default for this class.
@@ -97,8 +99,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * however often it is filtered or dispatched, and a refused one can't get through with a second dispatch.
      */
     private static final String DECISION = RateLimitFilter.class.getName() + ".DECISION";
-    /** Request attribute with the path of the error page that the container chose, if any. */
-    private static final String ERROR_PAGE = RateLimitFilter.class.getName() + ".ERROR_PAGE";
     /** Makes the base class's "already filtered" attribute unique per dispatch, see getAlreadyFilteredAttributeName. */
     private static final AtomicLong DISPATCHES = new AtomicLong();
     /** Group tag of requests whose client wasn't identified, so it has no group. */
@@ -113,6 +113,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final FailureMode failureMode;
     private final long unavailableRetryAfterSeconds;
     private final String instanceId;
+    private final ErrorHandlerCheck errorHandlers = ErrorHandlerCheck.detect();
     private final Map<Quota, Meters> meters = new IdentityHashMap<>();
     private final Map<Policy, Counter> unauthenticatedCounters = new IdentityHashMap<>();
     private final Map<Policy, Timer> decisionTimers = new IdentityHashMap<>();
@@ -215,12 +216,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return false;
     }
 
+    /**
+     * A dispatch is filtered if a policy applies to its path. The one exception is an ERROR dispatch to the
+     * framework's error handler (Spring Boot's error controller, see {@link ErrorHandlerCheck}): it only renders
+     * the error of this request, whatever path it is mapped to, and checking it would turn errors of unprotected or
+     * excluded endpoints into 401 or 429. Any other error page on a protected path may be business functionality,
+     * so it is checked like a forward.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        if (request.getDispatcherType() == DispatcherType.ERROR && isErrorPage(request)) {
+        if (applicablePolicies(request).isEmpty()) {
             return true;
         }
-        return applicablePolicies(request).isEmpty();
+        return request.getDispatcherType() == DispatcherType.ERROR && errorHandlers.isFrameworkErrorHandler(request);
     }
 
     /**
@@ -247,20 +255,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String contextPath = request.getContextPath();
         String sent = uri.startsWith(contextPath) ? uri.substring(contextPath.length()) : uri;
         return policies.applicable(sent, resolved);
-    }
-
-    /**
-     * Whether this is the container showing an error page, not somebody asking for a protected path. Forwards
-     * made by an error page are checked like others, but Tomcat reports them as ERROR dispatches as well. So
-     * the first ERROR dispatch of a request is the error page, and one to another path is a forward.
-     */
-    private static boolean isErrorPage(HttpServletRequest request) {
-        Object errorPage = request.getAttribute(ERROR_PAGE);
-        if (errorPage == null) {
-            request.setAttribute(ERROR_PAGE, request.getRequestURI());
-            return true;
-        }
-        return errorPage.equals(request.getRequestURI());
     }
 
     @Override

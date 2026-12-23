@@ -299,3 +299,19 @@ working tree on top of `e93a988`.
 | One starter jar (same SHA-256) in the independent sample application: 16 of 16 combinations of Spring Boot 4.0.11, 4.1.3, 4.1.4, 4.2.1, Java 21 and 25, in memory and with Redis; 360 tests run, 0 failed, 0 skipped | Verified | `scripts/verify-starter.ps1` |
 | The sample application's tests used the system clock with windows that start on whole clock minutes, so a scenario that crossed one got a fresh quota half-way (`InternalDispatchTest`: 1 failure in 248 executions under parallel load). With a clock that jumps 20 s per read, 24 of the 32 `InternalDispatchTest` tests and 2 of the 6 `OrdersTest` tests fail. With RateGuard's clock stopped (`StoppedClock`, checked in each test), 24 of 24 repeated runs across all 8 Spring Boot and Java combinations passed (1,008 tests, 0 failed, 0 skipped) | Verified | `OrdersTest`, `InternalDispatchTest`, `PoliciesTest` |
 | Compose stack with default settings (no policies): 5 of 12 accepted across both instances; 22 of 22 playground checks | Measured | `scripts/verify-shared-quota.ps1`, `scripts/verify-playground.ps1 -Faults` |
+
+## Error pages at protected paths (2026-12-23)
+
+Environment: the same laptop, Docker Desktop, Temurin 21.0.13 and 25.0.5, embedded Tomcat.
+Uncommitted working tree on top of `206d777`. "Before" is `6f8ca88` with only the new tests added; `206d777` changes
+only a test (`HostRedisTest`), not the code under test.
+
+| Fact | Type | Source |
+| --- | --- | --- |
+| Before the fix, an application's error page at a protected business endpoint (mapped by status code, by exception type, after an asynchronous error, or at `spring.web.error.path` beside the application's own `ErrorController`) ran without an API key and with the quota used up, and wasn't charged: 14 of the 17 new tests fail on `6f8ca88`, and the new sample test too. After it: no key 401 and the endpoint doesn't run; with quota it runs once and is charged once; then 429 and it doesn't run | Verified | `ErrorPageHttpTest` (18 tests), `InternalDispatchTest.anErrorPageOnAProtectedPathIsLimited` |
+| A separate test application with 252 scenarios (routes × no key / fresh key / used-up key × configurations): business code ran unchecked or uncharged in 24 on `6f8ca88`, in 0 with the fix; forwards from error pages unchanged (checked); a second run on `6f8ca88` gave the same table | Verified | audit application outside the repository |
+| Spring Boot's error controller still renders without a check, also with `/**` protected, below a context path, below a `spring.mvc.servlet.path`, at a custom `spring.web.error.path` under a protected route, and behind Spring Security; asked for directly, the error path is checked; it charges nothing | Verified | `ErrorPageHttpTest` |
+| Full suite on JDK 25: **436 run, 0 failures, 0 skipped** (90 core + 33 redis + 183 starter + 55 service + 75 playground), 18 of them new | Verified | `mvn clean install`, `scripts/check-test-reports.py` |
+| Libraries on JDK 21: **306 run, 0 failures, 0 skipped**, including the corrected `HostRedisTest` (before PR #13 its TLS test failed in each of 3 runs of this suite, on its 500 ms connection-initialization timeout) | Verified | `mvn clean test -pl rateguard-core,rateguard-redis,rateguard-spring-boot-starter`, `scripts/check-test-reports.py` |
+| One starter jar (same SHA-256) in the independent sample application: 16 of 16 combinations of Spring Boot 4.0.11, 4.1.3, 4.1.4, 4.2.1, Java 21 and 25, in memory and with Redis; 368 tests run, 0 failed, 0 skipped | Verified | `scripts/verify-starter.ps1` |
+| Compose stack with default settings: 5 of 12 accepted across both instances; 22 of 22 playground checks | Measured | `scripts/verify-shared-quota.ps1`, `scripts/verify-playground.ps1 -Faults` |
