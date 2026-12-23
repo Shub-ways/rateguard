@@ -14,8 +14,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The scripts that judge the test reports are tested first, on synthetic reports: the jobs
+  # below rely on them to fail on skipped, failed or missing tests and on the wrong Java.
+  validators:
+    name: Self-test the test-report validators
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: check-test-reports.py
+        run: python scripts/tests/test_check_test_reports.py -v
+
+      - name: Surefire report reading of verify-starter.ps1
+        shell: pwsh
+        run: ./scripts/tests/test-surefire-reports.ps1
+
   test:
     name: Build and test (JDK 25, Docker for Testcontainers)
+    needs: validators
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -37,25 +54,14 @@ jobs:
         run: mvn -B -ntp clean test
 
       # Skipped tests are not passed tests: the Testcontainers suites skip themselves
-      # when Docker is missing, so CI fails if anything was skipped.
-      - name: Require every test to run and pass
+      # when Docker is missing. CI also fails if any test JVM ran on another Java than 25,
+      # or if a module ran no tests.
+      - name: Require every test to run and pass on Java 25
         if: always()
-        shell: python
-        run: |
-          import glob, sys, xml.etree.ElementTree as ET
-          tests = failures = errors = skipped = 0
-          for path in glob.glob("**/target/surefire-reports/TEST-*.xml", recursive=True):
-              s = ET.parse(path).getroot()
-              tests += int(s.get("tests", 0)); failures += int(s.get("failures", 0))
-              errors += int(s.get("errors", 0)); skipped += int(s.get("skipped", 0))
-          summary = f"Tests run: {tests}, failures: {failures}, errors: {errors}, skipped: {skipped}"
-          print(summary)
-          # A notice annotation is publicly readable via the checks API (logs need a login).
-          print(f"::notice title=Test totals::{summary}")
-          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"### {summary}\n")
-          if tests == 0 or failures or errors or skipped:
-              sys.exit("Every test must run and pass (no failures, errors or skips).")
+        run: >-
+          python scripts/check-test-reports.py --label "Test totals" --java 25
+          --module rateguard-core --module rateguard-redis --module rateguard-spring-boot-starter
+          --module rateguard-service --module rateguard-playground
 
       - name: Upload test reports
         if: always()
@@ -67,6 +73,7 @@ jobs:
 
   starter:
     name: Starter in an independent application (Spring Boot 4.0 to 4.2, JDK 21 and 25)
+    needs: validators
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -81,8 +88,14 @@ jobs:
           cache: maven
 
       - name: Library tests on JDK 21
-        run: JAVA_HOME="$JAVA_HOME_21_X64" mvn -B -ntp test -pl rateguard-core,rateguard-redis,rateguard-spring-boot-starter
+        run: JAVA_HOME="$JAVA_HOME_21_X64" mvn -B -ntp -V test -pl rateguard-core,rateguard-redis,rateguard-spring-boot-starter
+
+      - name: Require every library test to run and pass on Java 21
+        if: always()
+        run: >-
+          python scripts/check-test-reports.py --label "Libraries on JDK 21" --java 21
+          --module rateguard-core --module rateguard-redis --module rateguard-spring-boot-starter
 
       - name: One starter jar, every supported combination
         shell: pwsh
-        run: ./scripts/verify-starter.ps1 -JavaHomes $env:JAVA_HOME_21_X64, $env:JAVA_HOME_25_X64
+        run: ./scripts/verify-starter.ps1 -JavaHomes $env:JAVA_HOME_21_X64, $env:JAVA_HOME_25_X64 -JavaVersions 21, 25
