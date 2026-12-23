@@ -1,6 +1,6 @@
 # Contributing
 
-RateGuard is a finished portfolio project (v1.0.0), but issues and small
+RateGuard is a portfolio project maintained by one person. Issues and small
 pull requests are welcome.
 
 ## Setup

@@ -17,7 +17,7 @@ mvn -pl rateguard-spring-boot-starter -am -DskipTests clean install
 <dependency>
     <groupId>com.portfolio</groupId>
     <artifactId>rateguard-spring-boot-starter</artifactId>
-    <version>1.1.0-SNAPSHOT</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 

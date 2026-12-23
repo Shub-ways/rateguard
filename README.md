@@ -1,7 +1,7 @@
 # RateGuard
 
 [![CI](https://github.com/Shub-ways/rateguard/actions/workflows/ci.yml/badge.svg)](https://github.com/Shub-ways/rateguard/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Shub-ways/rateguard)](https://github.com/Shub-ways/rateguard/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/github/v/release/Shub-ways/rateguard)](https://github.com/Shub-ways/rateguard/releases/latest)
 ![Java 25](https://img.shields.io/badge/Java-25-blue)
 ![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
@@ -22,8 +22,8 @@ single atomic Lua script per request.
 [Security](SECURITY.md)
 
 > **Security notice:** v1.0.0 has three known issues that can let requests reach protected
-> paths without RateGuard's API-key and quota checks in some setups. The released service with its default
-> configuration is not affected. The fixes are on `main` but not yet in a stable release. See
+> paths without RateGuard's API-key and quota checks in some setups. The v1.0.0 service with its default
+> configuration is not affected. v1.1.0 fixes all three; upgrade from v1.0.0. See
 > [SECURITY.md](SECURITY.md#known-issues-in-100).
 
 ## Verified results
