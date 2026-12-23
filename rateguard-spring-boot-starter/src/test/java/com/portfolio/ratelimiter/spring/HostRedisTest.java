@@ -8,9 +8,13 @@ import com.portfolio.ratelimiter.core.RateLimiterUnavailableException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.security.cert.CertPathBuilderException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
+import javax.net.ssl.SSLHandshakeException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -29,6 +33,13 @@ import org.testcontainers.utility.MountableFile;
 class HostRedisTest {
 
     private static final DockerImageName IMAGE = DockerImageName.parse("redis:7.4.2-alpine");
+
+    /**
+     * Lettuce must connect, finish the TLS handshake and say HELLO within the command timeout. The JVM's first TLS
+     * connection also initialises TLS, which can exceed RateGuard's 500 ms default on a busy CPU (over 700 ms seen
+     * on one core). This test checks certificate trust, not timing; the fail-fast defaults are tested above.
+     */
+    private static final String TIME_FOR_TLS_SETUP = "rateguard.redis.command-timeout=5s";
 
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>(IMAGE).withExposedPorts(6379)
@@ -112,13 +123,24 @@ class HostRedisTest {
                 .withCommand("redis-server", "--port", "0", "--tls-port", "6379", "--tls-cert-file", "/tls/redis.crt",
                         "--tls-key-file", "/tls/redis.key", "--tls-auth-clients", "no")) {
             tls.start();
-            host(tls, "spring.data.redis.ssl.bundle=redis",
+            host(tls, TIME_FOR_TLS_SETUP, "spring.data.redis.ssl.bundle=redis",
                     "spring.ssl.bundle.pem.redis.truststore.certificate=" + certificate.toUri())
                     .run(ctx -> assertThat(ctx.getBean(RateLimiter.class).allowRequest("tls")).isTrue());
-            host(tls, "spring.data.redis.ssl.enabled=true").run(ctx -> // the certificate is really checked
+            host(tls, TIME_FOR_TLS_SETUP, "spring.data.redis.ssl.enabled=true").run(ctx -> // without the bundle
                     assertThatThrownBy(() -> ctx.getBean(RateLimiter.class).allowRequest("tls"))
-                            .isInstanceOf(RateLimiterUnavailableException.class));
+                            .isInstanceOf(RateLimiterUnavailableException.class)
+                            .as("the certificate is refused, not a timeout or any other failure")
+                            .satisfies(e -> assertThat(causes(e)).anyMatch(SSLHandshakeException.class::isInstance))
+                            .hasRootCauseInstanceOf(CertPathBuilderException.class));
         }
+    }
+
+    private static List<Throwable> causes(Throwable e) {
+        List<Throwable> all = new ArrayList<>();
+        for (Throwable cause = e; cause != null && !all.contains(cause); cause = cause.getCause()) {
+            all.add(cause);
+        }
+        return all;
     }
 
     private static String pem(String type, byte[] content) {
