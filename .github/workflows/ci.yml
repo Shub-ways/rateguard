@@ -14,8 +14,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The scripts that judge the test reports are tested first, on synthetic reports: the jobs
+  # below rely on them to fail on skipped, failed or missing tests and on the wrong Java.
+  validators:
+    name: Self-test the test-report validators
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: check-test-reports.py
+        run: python scripts/tests/test_check_test_reports.py -v
+
+      - name: Surefire report reading of verify-starter.ps1
+        shell: pwsh
+        run: ./scripts/tests/test-surefire-reports.ps1
+
   test:
     name: Build and test (JDK 25, Docker for Testcontainers)
+    needs: validators
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -56,6 +73,7 @@ jobs:
 
   starter:
     name: Starter in an independent application (Spring Boot 4.0 to 4.2, JDK 21 and 25)
+    needs: validators
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

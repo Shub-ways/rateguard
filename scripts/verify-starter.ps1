@@ -24,6 +24,7 @@ param(
     [int]$Parallel = 4
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'surefire-reports.ps1')
 $root = Split-Path $PSScriptRoot
 $work = Join-Path ([IO.Path]::GetTempPath()) ("rateguard-starter-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $repo = Join-Path $work 'm2'
@@ -108,20 +109,9 @@ try {
     $failed = $false
     $results = foreach ($run in $runs) {
         $log = Join-Path $run.Folder 'build.log'
-        $tests = $bad = $skipped = 0
-        $suites = @{}
-        $testJavas = @()
-        $withoutJava = @()
-        Get-ChildItem (Join-Path $run.Folder 'target/surefire-reports/TEST-*.xml') -ErrorAction SilentlyContinue | ForEach-Object {
-            $suite = ([xml](Get-Content $_.FullName -Raw -Encoding UTF8)).testsuite
-            $tests += [int]$suite.tests; $skipped += [int]$suite.skipped
-            $bad += [int]$suite.failures + [int]$suite.errors
-            $suites[$suite.GetAttribute('name')] = [int]$suite.tests - [int]$suite.skipped
-            # The Java the test JVM ran on, as Surefire recorded it. A report without it fails the run.
-            $java = $suite.SelectSingleNode("properties/property[@name='java.version']")
-            if ($java) { $testJavas += $java.GetAttribute('value') } else { $withoutJava += $suite.GetAttribute('name') }
-        }
-        $testJavas = @($testJavas | Select-Object -Unique)
+        $reports = Read-SurefireReports (Join-Path $run.Folder 'target/surefire-reports')
+        $tests = $reports.Tests; $bad = $reports.Bad; $skipped = $reports.Skipped
+        $suites = $reports.Suites; $testJavas = $reports.Javas
         # The versions the application itself reports, not the ones that were asked for.
         $evidence = @(Select-String $log -Pattern '^EVIDENCE Spring Boot (\S+), Java ([0-9.]+)')
         $bootsSeen = @($evidence | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -Unique)
@@ -130,16 +120,8 @@ try {
 
         $problems = @()
         if ($run.Process.ExitCode -ne 0) { $problems += "Maven exit code $($run.Process.ExitCode)" }
-        if ($tests -eq 0) { $problems += 'no tests ran' }
-        if ($bad -gt 0) { $problems += "$bad failed or had errors" }
-        if ($skipped -gt 0) { $problems += "$skipped skipped" }
-        foreach ($name in $requiredSuites[$run.Redis]) {
-            if (-not $suites.ContainsKey($name) -or $suites[$name] -le 0) { $problems += "$name did not run" }
-        }
+        $problems += @(Get-SurefireProblems $reports $requiredSuites[$run.Redis] $run.Jdk.Version)
         if ($mavenJava -ne $run.Jdk.Version) { $problems += "Maven ran on Java $mavenJava" }
-        if ($testJavas.Count -eq 0) { $problems += 'no test JVM reported its Java version' }
-        foreach ($name in $withoutJava) { $problems += "$name doesn't name the Java it ran on" }
-        foreach ($java in $testJavas) { if ($java -ne $run.Jdk.Version) { $problems += "tests ran on Java $java" } }
         if ($evidence.Count -eq 0) { $problems += 'the application reported no versions' }
         foreach ($boot in $bootsSeen) { if ($boot -ne $run.Boot) { $problems += "the application ran Spring Boot $boot" } }
         foreach ($java in $appJavas) { if ($java -ne $run.Jdk.Version) { $problems += "the application ran on Java $java" } }
