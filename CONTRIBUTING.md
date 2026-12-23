@@ -13,12 +13,15 @@ pull requests are welcome.
   (Python 3 and PowerShell, no Maven or Docker needed); CI runs them first:
   `python scripts/tests/test_check_test_reports.py -v` and
   `./scripts/tests/test-surefire-reports.ps1`.
-- **Known timing issue:** `HostRedisTest.usesTheHostsSslBundle` can fail on a
-  heavily loaded machine with `Connection initialization timed out after 500
-  millisecond(s)`. Its first TLS connection has to finish within RateGuard's
-  500 ms fail-fast default. It failed once in three runs with every CPU busy,
-  and passed in every unloaded run. It is not a RateGuard defect; a separate
-  test-reliability change will address it.
+- **Resolved timing issue (PR #13):** `HostRedisTest.usesTheHostsSslBundle`
+  used to fail on a busy CPU with `Connection initialization timed out after
+  500 millisecond(s)`. The JVM's first TLS connection, including TLS setup and
+  the handshake, had to finish within RateGuard's 500 ms
+  `rateguard.redis.command-timeout`. The test now gives its own TLS
+  connections 5 s, and its negative case must fail certificate validation
+  (`SSLHandshakeException` with a `CertPathBuilderException` root cause), not
+  just any connection failure. Only the test changed: RateGuard's production
+  Redis timeouts are still 500 ms by default.
 - **Unresolved observation:** in `scripts/verify-starter.ps1`, the Spring
   Boot 4.0.11 / Java 21 / Redis run twice failed at
   `OrdersRedisTest.java:75`, where the first request did not get the
