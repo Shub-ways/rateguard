@@ -9,7 +9,7 @@ and will be answered, but there is no guaranteed response time.
 | --- | --- |
 | `main` | Yes. Fixes land here first |
 | 1.1.0 (not yet released) | Will contain every fix below |
-| 1.0.0 | **No.** Affected by both issues below; upgrade to 1.1.0 once it is released |
+| 1.0.0 | **No.** Affected by all three issues below; upgrade to 1.1.0 once it is released |
 
 ## Reporting a vulnerability
 
@@ -26,9 +26,10 @@ published.
 
 ## Known issues in 1.0.0
 
-Both are fixed on `main` by commit `495629e` (merged as `e93a988`,
-2026-12-21), but **no stable release contains the fix yet**. They will be
-released in 1.1.0.
+Issues 1 and 2 are fixed on `main` by commit `495629e` (merged as `e93a988`,
+2026-12-21). Issue 3 also affects `main` up to `6f8ca88` and is fixed for
+1.1.0. **No stable release contains these fixes yet**; they will be released
+in 1.1.0.
 
 ### 1. Protected paths reachable through non-canonical URL spellings
 
@@ -54,6 +55,22 @@ A plain forward was already checked.
 
 **Impact:** the same as issue 1, for the dispatched handler.
 
+### 3. Error pages located at protected paths not checked
+
+An application can register its own error pages, by status code or exception
+type, and can place one at a protected path, such as a business endpoint that
+also serves as an error page. RateGuard 1.0.0, and `main` up to `6f8ca88`,
+showed the first error page of every request without a check, whatever its
+location. Any request that ended in that error, including one to an unprotected
+or nonexistent path, ran the handler at the error page's location.
+
+**Impact:** the same as issue 1, for that handler: it ran without a valid API
+key and beyond the quota, and was not counted.
+
+Only applications whose own error-page mappings point at a protected path are
+affected. Spring Boot's default error page (`/error`) and error pages at
+unprotected paths are not.
+
 ### Who is affected
 
 Verified on 1.0.0 with the embedded Tomcat, Spring Boot 4.1.3; the same checks
@@ -65,27 +82,56 @@ are refused on `main`:
 | Spring MVC with `spring.mvc.pathmatch.matching-strategy=ant_path_matcher` | **Yes**, issue 1 |
 | Any servlet other than Spring MVC's, mapped below a protected path | **Yes**, issue 1, with either matching strategy |
 | Application code that includes, dispatches asynchronously, or forwards from an exception handler or error page to a protected path | **Yes**, issue 2 |
+| An error page of the application's own (a servlet container error-page mapping by status or exception) located at a protected path | **Yes**, issue 3, also on `main` up to `6f8ca88` |
+| Only Spring Boot's own error controller, at `/error` or at another `spring.web.error.path` | No |
 | Percent-encoded spellings, plain forwards | No |
 
-By design, in every version, an error page whose own location is a protected
-path is shown without a check: the application chooses that page, and showing
-it is not a request for the path. Error pages that *forward* to a protected path
-are checked from 1.1.0 on.
+### Error pages from 1.1.0 on
+
+An error page at a protected path is checked like a forward to that path: it
+needs an identified client, counts against the quota of the matching policy
+(at most once per request, together with the request that failed), and is
+refused with 401 or 429 otherwise. A refusal is written directly and never
+starts another error page, so it can't loop. Error pages at unprotected paths,
+and anything they forward to or include, are checked as before.
+
+The one exception is the **framework's error handler**: an error dispatch that
+Spring MVC's `DispatcherServlet` serves with an `ErrorController`, which is
+Spring Boot's `BasicErrorController` or an application's replacement. It is shown
+without a check wherever it is, even with everything protected. Without the
+exception, a client without a key or over its quota would not see the error
+response of its own request, and could exhaust its quota by causing errors. The
+decision is made from the handler Spring MVC selects for the dispatch, not from
+the configured error path, so pointing `spring.web.error.path` at a business
+endpoint exempts nothing. Requested directly, the error path is checked like any
+other protected path.
+
+Remaining limitations:
+
+- An application's own `ErrorController` is trusted like Spring Boot's. Don't
+  put business functionality in one.
+- If the `DispatcherServlet` is registered under a name other than its bean
+  name, or Spring MVC is absent, no handler is recognised and every error page
+  on a protected path is checked, including Spring Boot's.
+- Verified only with the embedded Tomcat. The `ErrorPageFilter` used when a
+  Spring Boot application is deployed as a WAR was not tested.
 
 RateGuard 1.0.0 was published as a runnable service, not as a library, so only
 modified copies or forks of the service can contain the affected handlers.
 Backend (memory or Redis) and failure mode make no difference.
 
 **Not verified:** servlet containers other than Tomcat, applications with a
-context path, and whether a reverse proxy in front changes the outcome.
+context path (for issues 1 and 2; issue 3 and its fix were verified with one),
+and whether a reverse proxy in front changes the outcome.
 
 ### What to do
 
-- Use `main` at or after `e93a988`, or 1.1.0 once released.
-- Until then, on 1.0.0: serve protected paths only from Spring MVC controllers
-  with the default path matching, and don't include, asynchronously dispatch or
-  forward from exception handlers or error pages to protected paths. Don't rely
-  on RateGuard's API-key check as the only access control for anything else.
+- Use 1.1.0 once released.
+- Until then: serve protected paths only from Spring MVC controllers with the
+  default path matching; don't include, asynchronously dispatch or forward from
+  exception handlers or error pages to protected paths; and don't register error
+  pages at protected paths. Don't rely on RateGuard's API-key check as the only
+  access control for anything else.
 
 ## Documented limitations (not vulnerabilities)
 

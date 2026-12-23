@@ -219,8 +219,20 @@ as `/api/x`. In rare cases this limits a little more than the pattern says
 protected path count as well, so an unprotected endpoint is no way around the limit. A
 request is counted once per [policy](#route-policies-and-client-groups), however often it is
 dispatched or however many times the filter is registered. If an endpoint *includes* protected content, that part is left out over the
-limit, because an include can't change the page's status. Showing an error page is never
-counted, nor is a view below `/WEB-INF/`.
+limit, because an include can't change the page's status. A view below `/WEB-INF/` is not
+counted.
+
+**Error pages** are checked by their location. One at an unprotected path is shown without
+a check, and what it forwards to or includes is checked as above. One at a protected path,
+registered by status code or exception type, is checked like a forward: it needs an
+identified client and counts once per request, and without one the client gets 401 or 429
+instead of the page. Spring Boot's error controller is the exception, wherever
+`spring.web.error.path` puts it: an error dispatch that Spring MVC serves with an
+`ErrorController` is shown without a check, so every client still sees the error of its own
+request. Asked for directly, the error path is checked like any other path. The handler
+decides, not the path: an error path that leads to business functionality exempts nothing.
+Don't put business functionality in an `ErrorController` of your own. See
+[SECURITY.md](../SECURITY.md#error-pages-from-110-on).
 
 Not covered:
 

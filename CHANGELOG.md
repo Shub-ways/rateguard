@@ -2,7 +2,7 @@
 
 ## Unreleased (1.1.0-SNAPSHOT)
 
-> **Security:** 1.0.0 has two known issues that can let requests reach protected paths
+> **Security:** 1.0.0 has three known issues that can let requests reach protected paths
 > without RateGuard's API-key identification and quota enforcement. They are fixed here but not yet in a stable release.
 > Affected setups and workarounds: [SECURITY.md](SECURITY.md#known-issues-in-100).
 
@@ -17,6 +17,11 @@ Upgrade to get the security fixes. These changes can break a 1.0.0 setup:
 - **Requests are checked on every dispatch.** Includes, asynchronous dispatches and error-page or
   exception-handler forwards to protected paths now need a valid API key and count against the
   quota, once per request. Code that relied on reaching them unchecked will now see 401 or 429.
+- **Error pages at protected paths are checked.** An error page of the application's own whose
+  location is a protected path now needs a valid API key and counts against the quota, like the
+  endpoint it is; without one the client gets 401 or 429 instead of the page. Spring Boot's error
+  controller (`/error`, or `spring.web.error.path`) is still shown without a check. Move error
+  pages that only render the error to an unprotected path, or implement them as an `ErrorController`.
 - **Java packages moved** from `com.portfolio.ratelimiter.service.config`, `.identity` and
   `.web.RateLimitFilter` to `com.portfolio.ratelimiter.spring`.
 - **`rateguard.enabled=false`** creates no RateGuard beans at all, instead of a disabled filter.
@@ -52,6 +57,13 @@ Unchanged: the Redis keys of the 1.0.0 algorithms, the status codes and `X-RateL
   forward made by an error page bypassed RateGuard's API-key identification and quota
   enforcement. Plain forwards
   already were. Each request is still counted once. v1.0.0 is affected.
+- **Security fix: error pages located at protected paths.** An error page that an application
+  registered at a protected path, for example a business endpoint that is also an error page, was
+  shown without RateGuard's API-key identification and quota enforcement to any request that
+  ended in that error. It is now checked like a forward to the path, and charged at most once per
+  request. Only an error dispatch that Spring MVC serves with an `ErrorController` is exempt,
+  decided by the handler, not by the configured path. v1.0.0 and `main` up to `6f8ca88` are
+  affected. See [SECURITY.md](SECURITY.md).
 - **Stricter startup:** unknown `rateguard.*` names in configuration files, an empty
   `rateguard.enabled`, and exclusions that cover a whole protected pattern stop the startup.
 - **Spring Boot starter** (`rateguard-spring-boot-starter`): the service's filter and

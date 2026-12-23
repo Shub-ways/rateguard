@@ -50,6 +50,7 @@ class InternalDispatchTest {
 
     private static final int LIMIT = 2;
     private static final AtomicInteger PROTECTED_CODE_RAN = new AtomicInteger();
+    private static final AtomicInteger TEAPOT_PAGE_RAN = new AtomicInteger();
 
     private static class HandledBelow extends RuntimeException {
     }
@@ -110,10 +111,11 @@ class InternalDispatchTest {
             response.sendError(status);
         }
 
-        /** The error page for 418; a protected path, but only an ERROR dispatch goes there. */
+        /** The error page for 418, on a protected path: checked like the endpoint it is (since 1.1.0). */
         @GetMapping("/api/teapot")
         @ResponseBody
         String teapot() {
+            TEAPOT_PAGE_RAN.incrementAndGet();
             return "teapot page";
         }
 
@@ -332,11 +334,24 @@ class InternalDispatchTest {
             String tenant = newTenant();
             assertThat(app.statuses(5, "/open/forward-open", "X-Tenant", tenant)).containsOnly(200);
             assertThat(app.statuses(5, "/open/error/500", "X-Tenant", tenant)).containsOnly(500);
-            assertThat(app.statuses(5, "/no-such-page", "X-Tenant", tenant)).containsOnly(404);
-            assertThat(app.statuses(5, "/open/error/418", "X-Tenant", tenant)).as("error page on a protected path")
-                    .containsOnly(418);
-            assertThat(app.get("/open/error/418").body()).as("needs no client").isEqualTo("teapot page");
+            assertThat(app.statuses(5, "/no-such-page", "X-Tenant", tenant)).as("Spring Boot's error page")
+                    .containsOnly(404);
             assertThat(remaining(app, tenant)).isEqualTo(LIMIT - 1);
+        }
+    }
+
+    /** An error page of the application's own on a protected path is checked like the endpoint it is. */
+    @Test
+    void anErrorPageOnAProtectedPathIsLimited() throws Exception {
+        for (Orders app : apps.values()) {
+            int before = TEAPOT_PAGE_RAN.get();
+            HttpResponse<String> anonymous = app.get("/open/error/418");
+            assertThat(anonymous.statusCode()).as("needs an identified client").isEqualTo(401);
+            assertThat(TEAPOT_PAGE_RAN.get()).isEqualTo(before);
+            String tenant = newTenant();
+            assertThat(app.get("/open/error/418", "X-Tenant", tenant).body()).isEqualTo("teapot page");
+            assertThat(app.statuses(4, "/open/error/418", "X-Tenant", tenant)).containsExactly(418, 429, 429, 429);
+            assertThat(TEAPOT_PAGE_RAN.get() - before).as("the error page ran").isEqualTo(LIMIT);
         }
     }
 
