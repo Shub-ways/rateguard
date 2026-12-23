@@ -27,9 +27,10 @@ published.
 ## Known issues in 1.0.0
 
 Issues 1 and 2 are fixed on `main` by commit `495629e` (merged as `e93a988`,
-2026-12-21). Issue 3 also affects `main` up to `6f8ca88` and is fixed for
-1.1.0. **No stable release contains these fixes yet**; they will be released
-in 1.1.0.
+PR #9, 2026-12-21). Issue 3 also affects `main` before merge commit `4d23277`
+and is fixed by commit `0a3f76f` (merged as `4d23277`, PR #14, 2026-12-23).
+**No stable release contains these fixes yet**; they will be released in
+1.1.0.
 
 ### 1. Protected paths reachable through non-canonical URL spellings
 
@@ -59,7 +60,7 @@ A plain forward was already checked.
 
 An application can register its own error pages, by status code or exception
 type, and can place one at a protected path, such as a business endpoint that
-also serves as an error page. RateGuard 1.0.0, and `main` up to `6f8ca88`,
+also serves as an error page. RateGuard 1.0.0, and `main` before `4d23277`,
 showed the first error page of every request without a check, whatever its
 location. Any request that ended in that error, including one to an unprotected
 or nonexistent path, ran the handler at the error page's location.
@@ -82,7 +83,7 @@ are refused on `main`:
 | Spring MVC with `spring.mvc.pathmatch.matching-strategy=ant_path_matcher` | **Yes**, issue 1 |
 | Any servlet other than Spring MVC's, mapped below a protected path | **Yes**, issue 1, with either matching strategy |
 | Application code that includes, dispatches asynchronously, or forwards from an exception handler or error page to a protected path | **Yes**, issue 2 |
-| An error page of the application's own (a servlet container error-page mapping by status or exception) located at a protected path | **Yes**, issue 3, also on `main` up to `6f8ca88` |
+| An error page of the application's own (a servlet container error-page mapping by status or exception) located at a protected path | **Yes**, issue 3, also on `main` before `4d23277` |
 | Only Spring Boot's own error controller, at `/error` or at another `spring.web.error.path` | No |
 | Percent-encoded spellings, plain forwards | No |
 
@@ -120,9 +121,12 @@ RateGuard 1.0.0 was published as a runnable service, not as a library, so only
 modified copies or forks of the service can contain the affected handlers.
 Backend (memory or Redis) and failure mode make no difference.
 
-**Not verified:** servlet containers other than Tomcat, applications with a
-context path (for issues 1 and 2; issue 3 and its fix were verified with one),
-and whether a reverse proxy in front changes the outcome.
+**Not verified:** servlet containers other than Tomcat, and whether a reverse
+proxy in front changes the outcome. With a context path, the fixes for issues 1
+and 3 are covered by regression tests (`PathBypassTest`, `ErrorPageHttpTest`),
+and issue 3 was also confirmed on an affected version. Whether issues 1 and 2
+affect 1.0.0 with a context path, and the fix for issue 2 with one, were not
+verified.
 
 ### What to do
 
