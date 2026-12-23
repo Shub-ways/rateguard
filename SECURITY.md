@@ -8,8 +8,8 @@ and will be answered, but there is no guaranteed response time.
 | Version | Security fixes |
 | --- | --- |
 | `main` | Yes. Fixes land here first |
-| 1.1.0 (not yet released) | Will contain every fix below |
-| 1.0.0 | **No.** Affected by all three issues below; upgrade to 1.1.0 once it is released |
+| 1.1.0 | Yes. Contains every fix below |
+| 1.0.0 | **No.** Affected by all three issues below; upgrade to 1.1.0 |
 
 ## Reporting a vulnerability
 
@@ -29,8 +29,7 @@ published.
 Issues 1 and 2 are fixed on `main` by commit `495629e` (merged as `e93a988`,
 PR #9, 2026-12-21). Issue 3 also affects `main` before merge commit `4d23277`
 and is fixed by commit `0a3f76f` (merged as `4d23277`, PR #14, 2026-12-23).
-**No stable release contains these fixes yet**; they will be released in
-1.1.0.
+1.1.0 contains all three fixes.
 
 ### 1. Protected paths reachable through non-canonical URL spellings
 
@@ -130,8 +129,8 @@ verified.
 
 ### What to do
 
-- Use 1.1.0 once released.
-- Until then: serve protected paths only from Spring MVC controllers with the
+- Upgrade to 1.1.0.
+- If you can't upgrade yet: serve protected paths only from Spring MVC controllers with the
   default path matching; don't include, asynchronously dispatch or forward from
   exception handlers or error pages to protected paths; and don't register error
   pages at protected paths. Don't rely on RateGuard's API-key check as the only

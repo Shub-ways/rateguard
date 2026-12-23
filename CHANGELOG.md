@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased (1.1.0-SNAPSHOT)
+## v1.1.0 (2026-12-24)
 
 > **Security:** 1.0.0 has three known issues that can let requests reach protected paths
-> without RateGuard's API-key identification and quota enforcement. They are fixed here but not yet in a stable release.
+> without RateGuard's API-key identification and quota enforcement. 1.1.0 fixes all three.
 > Affected setups and workarounds: [SECURITY.md](SECURITY.md#known-issues-in-100).
 
-### Upgrading from 1.0.0 (draft for 1.1.0)
+### Upgrading from 1.0.0
 
 Upgrade to get the security fixes. These changes can break a 1.0.0 setup:
 
