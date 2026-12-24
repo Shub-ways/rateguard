@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased (1.2.0-SNAPSHOT)
+
+### Changes
+
+- **Sample Redis tests: first connection** (PR #18): `OrdersRedisTest` in the sample application
+  sometimes failed in `scripts/verify-starter.ps1` when RateGuard's first Redis connection took
+  longer than 500 ms to set up in a cold JVM under parallel builds. The test now sets
+  `rateguard.redis.command-timeout=5s` for its own instances only.
+- **Failure details:** the sample's failed assertions list each request's path, status and time,
+  and the start of the body for answers other than 2xx. A failed starter combination keeps its
+  build log and Surefire reports in `target/verify-starter-failures/`.
+- **CI:** when the starter job fails, those files are uploaded as the `verify-starter-failures`
+  artifact.
+
+Unchanged: RateGuard's Redis timeout defaults (500 ms) and its runtime behavior.
+
 ## v1.1.0 (2026-12-24)
 
 > **Security:** 1.0.0 has three known issues that can let requests reach protected paths

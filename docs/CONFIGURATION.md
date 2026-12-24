@@ -15,10 +15,10 @@ mvn -DskipTests clean package
 
 # Authenticated mode (default): keys come from the environment, never from committed files
 $env:RATEGUARD_API_KEYS = "demo-key-123,demo-key-456"
-java -jar rateguard-service/target/rateguard-service-1.1.0.jar
+java -jar rateguard-service/target/rateguard-service-1.2.0-SNAPSHOT.jar
 
 # Local demo mode: one quota per client IP, no key needed
-java -jar rateguard-service/target/rateguard-service-1.1.0.jar --spring.profiles.active=demo
+java -jar rateguard-service/target/rateguard-service-1.2.0-SNAPSHOT.jar --spring.profiles.active=demo
 ```
 
 ```console
