@@ -22,13 +22,29 @@ pull requests are welcome.
   (`SSLHandshakeException` with a `CertPathBuilderException` root cause), not
   just any connection failure. Only the test changed: RateGuard's production
   Redis timeouts are still 500 ms by default.
-- **Unresolved observation:** in `scripts/verify-starter.ps1`, the Spring
-  Boot 4.0.11 / Java 21 / Redis run twice failed at
-  `OrdersRedisTest.java:75`, where the first request did not get the
-  expected `200`. The status it got was not recorded. Both failures were in
-  full 16-combination runs on a busy machine; the same run passed alone and
-  in other full runs. The cause is not established, and no timeout or test
-  expectation has been changed for it.
+- **Resolved timing issue (sample application):** in
+  `scripts/verify-starter.ps1`, the Spring Boot 4.0.11 / Java 21 / Redis run
+  sometimes failed at the first request of
+  `OrdersRedisTest.routePoliciesAndGroupsAreSharedByAllInstances`, which
+  expected `200`. RateGuard connects to Redis on the first protected request,
+  and Lettuce gives that connection's initialization the same 500 ms limit as a
+  command. With eight sample builds in parallel it took longer in a cold JVM,
+  and RateGuard answered `503` (`Connection initialization timed out after 500
+  millisecond(s)`) in 2 of 6 Redis runs, both on Spring Boot 4.0.11. With a
+  5 s limit under the same load, none of 24 failed this way (3 could not reach
+  Docker, see below). It took 61–82 ms alone and 104–282 ms with four builds
+  in parallel, as the script runs them. `OrdersRedisTest` now sets
+  `rateguard.redis.command-timeout=5s` for its own instances only;
+  RateGuard's production default is still 500 ms. In production, the first
+  protected request after a start can still get `503` if setting up that
+  connection takes longer than the timeout.
+- **Failure details:** the sample's assertion messages list each request's
+  path, status and time, and the start of the body for answers other than 2xx
+  (never headers, which carry API keys). A failed combination keeps its build
+  log and Surefire reports in `target/verify-starter-failures/`, which CI
+  uploads as an artifact, and the job's annotation names the first failure.
+  This doesn't rule out other intermittent failures: with eight builds in
+  parallel, Testcontainers sometimes didn't find Docker.
 
 ## Pull requests
 
