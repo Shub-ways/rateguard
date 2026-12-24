@@ -99,3 +99,13 @@ jobs:
       - name: One starter jar, every supported combination
         shell: pwsh
         run: ./scripts/verify-starter.ps1 -JavaHomes $env:JAVA_HOME_21_X64, $env:JAVA_HOME_25_X64 -JavaVersions 21, 25
+
+      # Build logs and Surefire reports of the failed combinations only; verify-starter.ps1 keeps them there.
+      - name: Upload failed starter combinations
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: verify-starter-failures
+          path: target/verify-starter-failures/
+          if-no-files-found: ignore
+          retention-days: 14

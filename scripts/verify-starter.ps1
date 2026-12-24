@@ -13,6 +13,9 @@
   the one given in -JavaVersions, and the application must report the intended Spring Boot version.
   It must also run the expected test classes, with no failure, error or skipped test.
 
+  A failed combination keeps its build log and Surefire reports in
+  target/verify-starter-failures/<date-time>/ of the project; the temporary folder is deleted.
+
 .EXAMPLE
   ./scripts/verify-starter.ps1 -JavaHomes 'C:\jdk-21', 'C:\jdk-25' -JavaVersions 21, 25
 #>
@@ -33,6 +36,7 @@ $userRepo = Join-Path $HOME '.m2/repository'
 # New files go to $repo; what is already downloaded is read from the usual repository.
 $maven = @('-B', '-ntp', "`"-Dmaven.repo.local=$repo`"", "`"-Dmaven.repo.local.tail=$userRepo`"")
 $originalJavaHome = $env:JAVA_HOME
+$keptFailures = Join-Path $root ('target/verify-starter-failures/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 # The test classes each kind of run must execute (the redis profile selects the Redis tests only).
 $requiredSuites = @{
     $false = @('com.example.orders.OrdersTest', 'com.example.orders.InternalDispatchTest', 'com.example.orders.PoliciesTest')
@@ -50,6 +54,38 @@ function Start-Maven([string]$folder, [string]$log, [string[]]$arguments) {
 function Get-MavenJava([string]$log) {
     $line = Select-String $log -Pattern '^Java version: ([^,]+),' | Select-Object -First 1
     if ($line) { $line.Matches[0].Groups[1].Value } else { '?' }
+}
+
+# Text from a build for the step summary and the public annotation: on one line, at most $max characters, with
+# credential-like values and the values of secret-looking environment variables replaced by ***.
+function Protect-Text([string]$text, [int]$max = 300) {
+    $flat = ($text -replace '\s+', ' ').Trim()
+    $flat = $flat -replace '(?i)(authorization\s*[:=]\s*)((bearer|basic|digest|token)\s+)?\S+', '$1***'
+    $flat = $flat -replace '(?i)(x-api-key|api[_-]?key|password|passwd|secret|token)(\s*[:=]\s*)\S+', '$1$2***'
+    Get-ChildItem env: | Where-Object { $_.Name -match '(?i)token|secret|password|passwd|key|credential|auth' -and
+        $_.Value.Length -ge 4 } | ForEach-Object { $flat = $flat.Replace($_.Value, '***') }
+    if ($flat.Length -gt $max) { $flat = $flat.Substring(0, $max) + '...' }
+    $flat
+}
+
+# The first failing test as Maven's summary names it, with its assertion message, e.g.
+# "OrdersRedisTest.routePoliciesAndGroupsAreSharedByAllInstances:98 [instance a [/api/orders/export 503 in ...]]".
+function Get-FirstFailure([string]$log) {
+    $line = Select-String $log -Pattern '^\[ERROR\]   (\S.*)$' | Select-Object -First 1
+    if ($line) { Protect-Text $line.Matches[0].Groups[1].Value }
+}
+
+# Copies a failed combination's build log and Surefire reports out of the temporary folder before it is deleted.
+function Save-FailedRun($run, [string]$name) {
+    $target = Join-Path $keptFailures $name
+    New-Item -ItemType Directory -Force $target | Out-Null
+    foreach ($file in 'build.log', 'build.log.err') {
+        $source = Join-Path $run.Folder $file
+        if (Test-Path $source) { Copy-Item $source $target }
+    }
+    $reports = Join-Path $run.Folder 'target/surefire-reports'
+    if (Test-Path $reports) { Copy-Item $reports $target -Recurse }
+    $target
 }
 
 # A JDK as its release file describes it. An empty or wrong path would make Maven quietly use another Java.
@@ -129,8 +165,16 @@ try {
         $ok = $problems.Count -eq 0
         if (-not $ok) {
             $failed = $true
+            $firstFailure = Get-FirstFailure $log
+            if ($firstFailure) { $problems += "first failure: $firstFailure" }
             Write-Host "---- failed: Spring Boot $($run.Boot), Java $($run.Jdk.Feature), Redis $($run.Redis): $($problems -join '; ')"
             Select-String $log -Pattern '^\[ERROR\]' | Select-Object -First 15 | ForEach-Object { Write-Host $_.Line }
+            $name = "spring-boot-$($run.Boot)-java-$($run.Jdk.Feature)-$(if ($run.Redis) { 'redis' } else { 'no-redis' })"
+            try {
+                Write-Host "Kept its build log and test reports in $(Save-FailedRun $run $name)"
+            } catch {
+                Write-Host "Could not keep its build log and test reports: $_"
+            }
         }
         [pscustomobject]@{
             'Spring Boot' = $(if ($bootsSeen) { $bootsSeen -join ',' } else { '?' })
@@ -157,16 +201,18 @@ try {
             '| Spring Boot (seen) | Intended | Java: Maven | Java: tests | Java: app | Redis | Executed | Failed | Skipped | Result |',
             '| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |')
         $table += $results | ForEach-Object { "| $($_.'Spring Boot') | $($_.Intended) | $($_.'Java Maven') | $($_.'Java tests') | " +
-            "$($_.'Java app') | $($_.Redis) | $($_.Executed) | $($_.Failed) | $($_.Skipped) | $($_.Result) $($_.Problems) |" }
+            "$($_.'Java app') | $($_.Redis) | $($_.Executed) | $($_.Failed) | $($_.Skipped) | $($_.Result) $($_.Problems -replace '\|', '\|') |" }
         [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, ($table -join "`n") + "`n`n", $utf8)
         # Like the test totals in ci.yml: an annotation can be read without a login, the log can't.
-        $lines = $results | ForEach-Object { "Boot $($_.'Spring Boot'), Java $($_.'Java tests') (intended $($_.Intended)), " +
-            "Redis $($_.Redis): $($_.Executed) run, $($_.Failed) failed, $($_.Skipped) skipped, $($_.Result)" }
+        # A failed combination also gives its problems, among them the first failure (see Protect-Text).
+        $lines = $results | ForEach-Object { ("Boot $($_.'Spring Boot'), Java $($_.'Java tests') (intended $($_.Intended)), " +
+            "Redis $($_.Redis): $($_.Executed) run, $($_.Failed) failed, $($_.Skipped) skipped, $($_.Result)" +
+            $(if ($_.Result -ne 'PASS') { " ($($_.Problems))" })) -replace '%', '%25' }
         $level = if ($failed -or $passed.Count -ne $expected) { 'error' } else { 'notice' }
         Write-Host "::$level title=Starter compatibility ($coverage)::$($lines -join '%0A')"
     }
     if ((Get-FileHash $jar.FullName).Hash -ne $hash) { throw 'The starter jar changed during the test' }
-    if ($failed) { throw 'Some combinations failed' }
+    if ($failed) { throw "Some combinations failed; their build logs and test reports are in $keptFailures" }
     if ($passed.Count -ne $expected -or @($results).Count -ne $expected) { throw "Only $coverage" }
     Write-Host "All $expected combinations passed with the same jar, each on its intended Spring Boot and Java version."
 } finally {
