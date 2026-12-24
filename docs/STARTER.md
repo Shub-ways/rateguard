@@ -13,11 +13,14 @@ The starter isn't on Maven Central. Install it into your local Maven repository
 mvn -pl rateguard-spring-boot-starter -am -DskipTests clean install
 ```
 
+`main` builds the current development snapshot, `1.2.0-SNAPSHOT`. For the stable
+release, run `git checkout v1.1.0` first; the same command then installs `1.1.0`.
+
 ```xml
 <dependency>
     <groupId>com.portfolio</groupId>
     <artifactId>rateguard-spring-boot-starter</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0-SNAPSHOT</version>
 </dependency>
 ```
 
